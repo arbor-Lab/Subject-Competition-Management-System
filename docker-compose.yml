@@ -1,0 +1,43 @@
+# SCMS 本地依赖一键拉起：MySQL + Redis
+#
+#   docker compose up -d                 # 两个都起
+#   docker compose up -d redis           # 只起 Redis（单测/联调用）
+#   REDIS_PORT=6380 docker compose up -d redis   # RedisCacheIntegrationTest 用的端口
+#
+# 注意：MySQL 默认映射到宿主机 3307，避免与本机已装的 3306 冲突；
+# 应用侧用 SCMS_DB_PORT=3307 连接。
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: scms-mysql
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-competition_system}
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-root123456}
+      TZ: Asia/Shanghai
+    ports:
+      - "${DB_PORT:-3307}:3306"
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - scms_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_PASSWORD:-root123456}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: scms-redis
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+      # 集成测试固定使用 6380，避免与开发用 6379 抢端口
+      - "6380:6379"
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  scms_mysql_data:
