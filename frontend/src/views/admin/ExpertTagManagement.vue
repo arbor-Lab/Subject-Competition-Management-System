@@ -39,12 +39,14 @@
               </div>
             </div>
             <div class="ui-panel__body expert-tag-subpanel__body">
+              <div class="ui-table-scroll">
               <el-table
                 :data="filteredTags"
                 v-loading="loading"
                 row-key="id"
                 highlight-current-row
-                height="640"
+                max-height="62vh"
+                style="width: 100%"
                 @current-change="handleSelectTag"
               >
                 <template #empty>
@@ -82,6 +84,7 @@
                   </template>
                 </el-table-column>
               </el-table>
+              </div>
             </div>
           </section>
 
@@ -154,7 +157,8 @@
             <StatusBadge :label="String(filteredCapabilityRows.length)" tone="success" :dot="false" variant="outline" />
           </div>
           <div class="ui-panel__body expert-tag-subpanel__body">
-            <el-table :data="filteredCapabilityRows" v-loading="loading" row-key="name" height="680">
+            <div class="ui-table-scroll">
+            <el-table :data="filteredCapabilityRows" v-loading="loading" row-key="name" max-height="64vh" style="width: 100%">
               <template #empty>
                 <div class="py-10">
                   <EmptyState :title="t('common.noData')" :description="t('admin.expertTag.capabilityEmpty')" :icon="Plus" />
@@ -183,6 +187,7 @@
                 </template>
               </el-table-column>
             </el-table>
+            </div>
           </div>
         </section>
       </div>
@@ -609,16 +614,16 @@ onMounted(fetchTags)
 }
 
 .expert-tag-action-btn--danger {
-  border-color: rgba(239, 68, 68, 0.2);
-  background: rgba(239, 68, 68, 0.06);
-  color: #b91c1c;
+  border-color: var(--badge-danger-border);
+  background: var(--badge-danger-bg);
+  color: var(--badge-danger-text);
 }
 
 .expert-tag-action-btn--danger:hover,
 .expert-tag-action-btn--danger:focus-visible {
-  border-color: rgba(239, 68, 68, 0.28);
-  background: rgba(239, 68, 68, 0.1);
-  color: #991b1b;
+  border-color: var(--badge-danger-text);
+  background: color-mix(in srgb, var(--badge-danger-text) 20%, transparent);
+  color: var(--badge-danger-text);
 }
 
 .expert-tag-detail__body {

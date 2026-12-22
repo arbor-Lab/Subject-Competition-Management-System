@@ -40,6 +40,7 @@ const {
 } = useAiAssistant()
 
 const EMPTY_SESSIONS_KEY = 'chat_empty_sessions'
+const mobileShowSidebar = ref(true)
 
 const getEmptySessions = () => {
     // 空会话只存当前用户自己的草稿联系人，避免多账号共用同一份本地状态。
@@ -1102,14 +1103,18 @@ watch(() => route.query.targetId, (newId) => {
 
 <template>
     <div
-        class="flex h-[calc(100vh-100px)] w-full overflow-hidden rounded-[24px]"
+        class="flex h-[calc(100dvh-148px)] md:h-[calc(100vh-100px)] w-full overflow-hidden rounded-[20px] md:rounded-[24px]"
         style="background: var(--ui-surface); border: 1px solid var(--ui-border); box-shadow: var(--ui-shadow-md);"
     >
         <!-- Sidebar -->
-        <div class="flex w-[304px] flex-col xl:w-[320px]" style="border-right: 1px solid var(--ui-border); background: linear-gradient(180deg, var(--ui-surface-strong) 0%, var(--ui-surface-soft) 100%);">
+        <div
+            class="flex-col w-full md:w-[280px] lg:w-[304px] xl:w-[320px] shrink-0"
+            :class="!mobileShowSidebar && activeFriendId ? 'hidden md:flex' : 'flex'"
+            style="border-right: 1px solid var(--ui-border); background: linear-gradient(180deg, var(--ui-surface-strong) 0%, var(--ui-surface-soft) 100%);"
+        >
             <div class="px-4 py-3.5" style="border-bottom: 1px solid var(--ui-border);">
                 <div class="mb-3 flex items-center justify-between">
-                    <h2 class="text-lg font-bold text-neutral-800">{{ t('chat.contacts') }}</h2>
+                    <h2 class="text-lg font-bold text-[var(--ui-text)]">{{ t('chat.contacts') }}</h2>
                     <el-button 
                         v-if="authStore.user?.roles?.some(r => ['ROLE_ADMIN', 'ROLE_STUDENT', 'ROLE_TEACHER', 'ROLE_DEPT_ADMIN'].includes(r))"
                         circle 
@@ -1131,66 +1136,78 @@ watch(() => route.query.targetId, (newId) => {
                 <div 
                     v-for="friend in friends" 
                     :key="friend.uid"
-                    class="relative my-1 flex cursor-pointer items-center gap-3 rounded-2xl border border-transparent px-3 py-3 transition-all duration-200 hover:-translate-y-[1px] hover:bg-white hover:shadow-[0_10px_24px_rgba(15,23,42,0.06)]"
+                    class="relative my-1 flex cursor-pointer items-center gap-3 rounded-2xl border border-transparent px-3 py-3 transition-all duration-200 hover:-translate-y-[1px] hover:bg-[var(--ui-surface-strong)] hover:shadow-[0_10px_24px_rgba(15,23,42,0.06)]"
                     :class="[
-                        activeFriendId === friend.uid ? 'border-primary-100 bg-primary-50/80 shadow-[0_12px_28px_rgba(99,102,241,0.12)]' : (friend.isTop ? 'bg-neutral-100/80' : '')
+                        activeFriendId === friend.uid ? 'border-primary-100 dark:border-primary-800/60 bg-primary-50/80 dark:bg-primary-900/35 shadow-[0_12px_28px_rgba(99,102,241,0.12)]' : (friend.isTop ? 'bg-[var(--ui-surface-soft)]' : '')
                     ]"
-                    @click="selectFriend(friend)"
+                    @click="selectFriend(friend); mobileShowSidebar = false"
                 >
-                    <div v-if="friend.isTop" class="absolute top-0 right-0 w-0 h-0 border-t-[12px] border-t-primary-200 border-l-[12px] border-l-transparent"></div>
+                    <div v-if="friend.isTop" class="absolute top-0 right-0 w-0 h-0 border-t-[12px] border-t-primary-200 dark:border-t-primary-700 border-l-[12px] border-l-transparent"></div>
                     <div class="relative flex-shrink-0">
                         <el-avatar 
                             :size="44" 
                             :src="getAvatarUrl(friend.avatar)" 
-                            class="border border-neutral-200 shadow-sm"
+                            class="border border-[var(--ui-border)] shadow-sm"
                             :class="[
                                 getAvatarColorClass(friend.type || 'USER', friend.roles),
-                                'shadow-sm border-2 border-white'
+                                'shadow-sm border-2 border-white dark:border-neutral-800'
                             ]"
                         >
                         </el-avatar>
                         <!-- Online Status Dot in List (Only for Users) -->
                         <span 
                             v-if="friend.type !== 'GROUP' && getOnlineStatus(friend.lastLoginTime).isOnline"
-                            class="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-white rounded-full shadow-sm"
+                            class="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-white dark:border-neutral-800 rounded-full shadow-sm"
                         ></span>
                     </div>
                     <div class="overflow-hidden flex-1 min-w-0">
                         <div class="mb-1 flex items-baseline justify-between gap-2">
-                            <div class="flex items-center gap-1 truncate text-[15px] font-semibold text-neutral-800">
+                            <div class="flex items-center gap-1 truncate text-[15px] font-semibold text-[var(--ui-text)]">
                                 {{ getUserDisplayName(friend) }}
-                                <el-icon v-if="friend.isMuted" class="text-neutral-300 text-xs"><BellFilled /></el-icon>
+                                <el-icon v-if="friend.isMuted" class="text-[var(--ui-text-faint)] text-xs"><BellFilled /></el-icon>
                             </div>
-                            <div v-if="friend.lastMessageTime" class="ml-2 flex-shrink-0 text-[11px] font-medium text-neutral-400">{{ formatTime(friend.lastMessageTime) }}</div>
+                            <div v-if="friend.lastMessageTime" class="ml-2 flex-shrink-0 text-[11px] font-medium text-[var(--ui-text-faint)]">{{ formatTime(friend.lastMessageTime) }}</div>
                         </div>
                         <div class="flex justify-between items-center">
-                            <div class="truncate pr-2 text-[13px] text-neutral-500">{{ friend.lastMessage || t('chat.noMessage') }}</div>
+                            <div class="truncate pr-2 text-[13px] text-[var(--ui-text-soft)]">{{ friend.lastMessage || t('chat.noMessage') }}</div>
                             <el-badge v-if="friend.unreadCount > 0" :value="friend.unreadCount" :max="99" />
                         </div>
                     </div>
                 </div>
-                <div v-if="friends.length === 0" class="flex h-36 flex-col items-center justify-center text-neutral-400">
-                    <el-icon :size="40" class="mb-2 text-neutral-200"><User /></el-icon>
+                <div v-if="friends.length === 0" class="flex h-36 flex-col items-center justify-center text-[var(--ui-text-faint)]">
+                    <el-icon :size="40" class="mb-2 opacity-60"><User /></el-icon>
                     <span class="text-sm">{{ t('chat.noContacts') }}</span>
                 </div>
             </div>
         </div>
 
         <!-- Main Chat Area -->
-        <div class="relative flex flex-1 flex-col overflow-hidden" style="background: linear-gradient(180deg, var(--ui-surface-soft) 0%, rgba(248, 250, 252, 0.92) 100%);">
+        <div
+            class="relative flex-1 flex-col min-w-0 overflow-hidden"
+            :class="mobileShowSidebar || !activeFriendId ? 'hidden md:flex' : 'flex'"
+            style="background: var(--ui-surface-soft);"
+        >
             <!-- Header -->
-            <div v-if="activeFriend" class="z-40 flex items-center justify-between px-5 py-3.5 backdrop-blur-sm" style="border-bottom: 1px solid var(--ui-border); background: color-mix(in srgb, var(--ui-surface-strong) 86%, transparent); box-shadow: 0 8px 24px rgba(15,23,42,0.04);">
-                <div class="flex items-center gap-3.5">
+            <div v-if="activeFriend" class="z-40 flex items-center justify-between gap-2 px-3 sm:px-5 py-3.5 backdrop-blur-sm" style="border-bottom: 1px solid var(--ui-border); background: color-mix(in srgb, var(--ui-surface-strong) 90%, transparent); box-shadow: 0 8px 24px rgba(15,23,42,0.04);">
+                <div class="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+                        <el-button
+                            circle
+                            text
+                            :icon="Back"
+                            class="md:!hidden shrink-0"
+                            :aria-label="t('common.back')"
+                            @click="mobileShowSidebar = true"
+                        />
                         <el-avatar 
                             :size="40" 
                             :src="getAvatarUrl(activeFriend.avatar)" 
-                            class="border border-neutral-100 shadow-sm transition-opacity"
+                            class="border border-[var(--ui-border)] shadow-sm transition-opacity shrink-0"
                             :class="getAvatarColorClass(activeType, activeFriend.roles)"
                         >
                         </el-avatar>
-                    <div>
+                    <div class="min-w-0">
                         <div class="flex flex-wrap items-center gap-2">
-                            <div class="text-[17px] font-semibold text-neutral-800">{{ getUserDisplayName(activeFriend) }}</div>
+                            <div class="text-[16px] sm:text-[17px] font-semibold text-[var(--ui-text)] truncate">{{ getUserDisplayName(activeFriend) }}</div>
                             <template v-if="isAssistantSession">
                                 <span class="rounded-full border px-2.5 py-1 text-[11px] font-medium" :class="assistantStatusClass">
                                     {{ assistantStatus.label }}
@@ -1224,24 +1241,24 @@ watch(() => route.query.targetId, (newId) => {
                 </div>
             </div>
             
-            <div v-if="!activeFriendId" class="flex flex-1 flex-col items-center justify-center bg-[linear-gradient(180deg,#fbfcff_0%,#f4f7fb_100%)] text-neutral-400">
-                <div class="mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-white shadow-[0_12px_30px_rgba(15,23,42,0.06)]">
-                    <el-icon :size="40" class="text-neutral-300"><Promotion /></el-icon>
+            <div v-if="!activeFriendId" class="flex flex-1 flex-col items-center justify-center bg-[var(--ui-surface-soft)] text-[var(--ui-text-soft)]">
+                <div class="mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-[var(--ui-surface-strong)] border border-[var(--ui-border)] shadow-sm">
+                    <el-icon :size="40" class="text-[var(--ui-text-faint)]"><Promotion /></el-icon>
                 </div>
-                <div class="text-lg font-medium text-neutral-500">{{ t('chat.selectContact') }}</div>
+                <div class="text-lg font-medium text-[var(--ui-text-soft)]">{{ t('chat.selectContact') }}</div>
             </div>
 
             <template v-else>
                 <!-- Messages -->
                 <div 
                     ref="messageContainer"
-                    class="flex-1 overflow-y-auto px-4 py-4 scroll-smooth"
+                    class="flex-1 overflow-y-auto px-3 sm:px-4 py-4 scroll-smooth"
                 >
                     <div class="mx-auto flex w-full max-w-[960px] flex-col gap-4">
                         <div v-for="group in groupedMessages" :key="group.date" class="space-y-4">
                             <!-- Date Separator -->
                             <div class="flex justify-center">
-                                <span class="rounded-full border border-neutral-200 bg-white/80 px-3 py-1 text-[11px] font-medium tracking-wider text-neutral-500 shadow-sm">
+                                <span class="rounded-full border border-[var(--ui-border)] bg-[var(--ui-surface-strong)] px-3 py-1 text-[11px] font-medium tracking-wider text-[var(--ui-text-soft)] shadow-sm">
                                     {{ formatGroupDate(group.date) }}
                                 </span>
                             </div>
@@ -1254,7 +1271,7 @@ watch(() => route.query.targetId, (newId) => {
                             >
                                 <!-- Recall Message -->
                                 <div v-if="msg.isRecalled" class="my-1 flex w-full justify-center">
-                                    <span class="rounded-full bg-white px-3 py-1 text-[11px] text-neutral-400 shadow-sm">
+                                    <span class="rounded-full bg-[var(--ui-surface-strong)] border border-[var(--ui-border)] px-3 py-1 text-[11px] text-[var(--ui-text-soft)] shadow-sm">
                                         {{ msg.sender.uid === authStore.user?.uid ? t('common.you') : getUserDisplayName(msg.sender) }} {{ t('chat.recalled') }}
                                     </span>
                                 </div>
@@ -1263,19 +1280,19 @@ watch(() => route.query.targetId, (newId) => {
                                 <div v-if="msg.sender.uid === SYSTEM_ASSISTANT_UID" class="my-2 flex w-full justify-center px-1">
                                     <div class="w-full max-w-[780px]">
                                         <AiResponseCard v-if="hasStructuredAssistantCard(msg) && msg.aiPayload" :response="msg.aiPayload" />
-                                        <div v-else class="rounded-[22px] border border-amber-100 bg-amber-50/90 p-4 shadow-[0_10px_30px_rgba(251,191,36,0.12)]">
-                                            <div class="flex items-center gap-2 text-xs font-bold text-amber-700">
+                                        <div v-else class="rounded-[22px] border border-amber-200/80 dark:border-amber-800/50 bg-amber-50/90 dark:bg-amber-950/35 p-4 shadow-[0_10px_30px_rgba(251,191,36,0.12)]">
+                                            <div class="flex items-center gap-2 text-xs font-bold text-amber-700 dark:text-amber-300">
                                                 <el-icon><Bell /></el-icon>
                                                 {{ getUserDisplayName(msg.sender) || t('chat.systemAssistant') }}
                                             </div>
-                                            <div v-if="getAssistantNoticeTitle(msg)" class="mt-2 text-sm font-semibold text-slate-800">
+                                            <div v-if="getAssistantNoticeTitle(msg)" class="mt-2 text-sm font-semibold text-slate-800 dark:text-neutral-100">
                                                 {{ getAssistantNoticeTitle(msg) }}
                                             </div>
-                                            <div class="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
+                                            <div class="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-700 dark:text-neutral-300">
                                                 {{ getAssistantNoticeContent(msg) }}
                                             </div>
                                             <div class="mt-3 flex items-center justify-between gap-3">
-                                                <div class="text-[10px] text-slate-400">
+                                                <div class="text-[10px] text-slate-400 dark:text-neutral-400">
                                                     {{ formatTime(msg.createTime) }}
                                                 </div>
                                                 <el-button
@@ -1295,25 +1312,25 @@ watch(() => route.query.targetId, (newId) => {
                                 </div>
 
                                 <!-- Regular Message -->
-                                <div v-else class="flex max-w-[78%] gap-2.5 lg:max-w-[74%]" :class="msg.sender.uid === authStore.user?.uid ? 'flex-row-reverse' : 'flex-row'">
+                                <div v-else class="flex max-w-[88%] sm:max-w-[78%] gap-2.5 lg:max-w-[74%]" :class="msg.sender.uid === authStore.user?.uid ? 'flex-row-reverse' : 'flex-row'">
                                     <el-avatar 
                                         :size="34" 
                                         :src="getAvatarUrl(msg.sender.avatar)"
-                                        class="cursor-pointer flex-shrink-0 border border-neutral-100 shadow-sm transition-opacity"
+                                        class="cursor-pointer flex-shrink-0 border border-[var(--ui-border)] shadow-sm transition-opacity"
                                         :class="getAvatarColorClass('USER', msg.sender.roles)"
                                         @click.stop="openCard(msg.sender.uid)"
                                     />
                                     
-                                    <div class="flex flex-col gap-1" :class="msg.sender.uid === authStore.user?.uid ? 'items-end' : 'items-start'">
+                                    <div class="flex flex-col gap-1 min-w-0" :class="msg.sender.uid === authStore.user?.uid ? 'items-end' : 'items-start'">
                                         <div class="mb-0.5 flex items-center gap-2">
-                                            <span class="text-[11px] font-medium text-neutral-500">{{ getUserDisplayName(msg.sender) }}</span>
-                                            <span class="text-[10px] text-neutral-400">{{ formatTime(msg.createTime) }}</span>
+                                            <span class="text-[11px] font-medium text-[var(--ui-text-soft)]">{{ getUserDisplayName(msg.sender) }}</span>
+                                            <span class="text-[10px] text-[var(--ui-text-faint)]">{{ formatTime(msg.createTime) }}</span>
                                         </div>
                                         
                                         <!-- Reply Content -->
                                         <div 
                                             v-if="msg.replyTo" 
-                                            class="mb-1 max-w-md cursor-pointer truncate rounded-xl border border-neutral-200/80 bg-white/80 px-3 py-2 text-xs text-neutral-500 transition-colors hover:bg-neutral-100"
+                                            class="mb-1 max-w-full sm:max-w-md cursor-pointer truncate rounded-xl border border-[var(--ui-border)] bg-[var(--ui-surface-strong)] px-3 py-2 text-xs text-[var(--ui-text-soft)] transition-colors hover:bg-[var(--ui-surface-soft)]"
                                             @click="scrollToMessage(msg.replyTo.id)"
                                         >
                                             <span class="mr-1 font-medium">{{ getUserDisplayName(msg.replyTo.sender) }}:</span>
@@ -1325,7 +1342,7 @@ watch(() => route.query.targetId, (newId) => {
                                             class="group relative max-w-full cursor-default select-text break-words rounded-[20px] px-4 py-2.5 text-[14px] leading-relaxed shadow-[0_8px_24px_rgba(15,23,42,0.05)] transition-colors duration-500"
                                             :class="msg.sender.uid === authStore.user?.uid 
                                                 ? 'rounded-tr-none bg-gradient-to-br from-primary-500 to-primary-600 text-white shadow-[0_12px_28px_rgba(99,102,241,0.22)]' 
-                                                : 'rounded-tl-none border border-neutral-200/80 bg-white/95 text-neutral-800'"
+                                                : 'rounded-tl-none border border-[var(--ui-border)] bg-[var(--ui-surface-strong)] text-[var(--ui-text)]'"
                                             @contextmenu="handleContextMenu($event, msg)"
                                         >
                                             {{ msg.content }}
@@ -1392,10 +1409,10 @@ watch(() => route.query.targetId, (newId) => {
 
                     <div v-else class="mx-auto w-full max-w-[960px] rounded-[24px] p-3" style="border: 1px solid var(--ui-border); background: color-mix(in srgb, var(--ui-surface-strong) 94%, transparent); box-shadow: var(--ui-shadow-sm);">
                         <!-- Reply Preview -->
-                        <div v-if="replyingTo" class="mb-3 flex items-center justify-between rounded-2xl border border-primary-100 bg-primary-50/60 px-3 py-2.5">
+                        <div v-if="replyingTo" class="mb-3 flex items-center justify-between rounded-2xl border border-primary-100 dark:border-primary-800/60 bg-primary-50/60 dark:bg-primary-900/30 px-3 py-2.5">
                             <div class="flex flex-col truncate text-xs">
-                                <span class="mb-0.5 font-bold text-primary-600">{{ t('chat.replying', { name: getUserDisplayName(replyingTo.sender) }) }}</span>
-                                <span class="truncate text-neutral-500">{{ replyingTo.content }}</span>
+                                <span class="mb-0.5 font-bold text-primary-600 dark:text-primary-300">{{ t('chat.replying', { name: getUserDisplayName(replyingTo.sender) }) }}</span>
+                                <span class="truncate text-[var(--ui-text-soft)]">{{ replyingTo.content }}</span>
                             </div>
                             <el-button link :icon="Close" @click="cancelReply" class="!p-1"></el-button>
                         </div>
@@ -1436,15 +1453,15 @@ watch(() => route.query.targetId, (newId) => {
 
                 <!-- Right Profile Panel -->
                 <transition name="el-zoom-in-right">
-                    <div v-if="showRightPanel && activeFriend" v-click-outside="onClickOutside" class="absolute right-0 top-0 bottom-0 w-80 backdrop-blur-xl flex flex-col z-50" style="border-left: 1px solid var(--ui-border); background: color-mix(in srgb, var(--ui-surface) 88%, transparent); box-shadow: -10px 0 30px rgba(0,0,0,0.05);">
+                    <div v-if="showRightPanel && activeFriend" v-click-outside="onClickOutside" class="absolute right-0 top-0 bottom-0 w-full max-w-[320px] backdrop-blur-xl flex flex-col z-50" style="border-left: 1px solid var(--ui-border); background: var(--ui-overlay); box-shadow: -10px 0 30px rgba(0,0,0,0.08);">
                         <!-- Drawer Header -->
-                        <div class="px-4 py-3 flex items-center justify-between border-b border-neutral-50 bg-transparent">
-                            <span class="text-sm font-bold text-neutral-800">{{ activeType === 'GROUP' ? t('chat.group.settings') : t('chat.userSettings') }}</span>
+                        <div class="px-4 py-3 flex items-center justify-between border-b border-[var(--ui-border)] bg-transparent">
+                            <span class="text-sm font-bold text-[var(--ui-text)]">{{ activeType === 'GROUP' ? t('chat.group.settings') : t('chat.userSettings') }}</span>
                             <el-button link :icon="Close" @click="toggleRightPanel" class="!text-neutral-400 hover:!text-neutral-600" />
                         </div>
 
                         <!-- User/Group Card Header -->
-                        <div class="p-6 flex flex-col items-center border-b border-neutral-50 bg-gradient-to-b from-primary-50/20 to-transparent relative">
+                        <div class="p-6 flex flex-col items-center border-b border-[var(--ui-border)] bg-gradient-to-b from-primary-50/20 dark:from-primary-900/20 to-transparent relative">
                             <div class="relative group">
                                 <el-avatar 
                                      :size="80" 
@@ -1940,30 +1957,31 @@ watch(() => route.query.targetId, (newId) => {
 <style scoped>
 .chat-search-input :deep(.el-input__wrapper) {
     border-radius: 16px;
-    background: #f7f9fc;
-    box-shadow: 0 0 0 1px rgba(203, 213, 225, 0.65);
+    background: var(--ui-surface-soft);
+    box-shadow: 0 0 0 1px var(--ui-border);
     transition: box-shadow 0.2s ease, background-color 0.2s ease;
 }
 
 .chat-search-input :deep(.el-input__wrapper.is-focus) {
-    background: #ffffff;
-    box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.28), 0 0 0 4px rgba(219, 234, 254, 0.7);
+    background: var(--ui-surface-strong);
+    box-shadow: 0 0 0 1px var(--ui-primary), 0 0 0 4px rgb(var(--ui-primary-rgb) / 0.14);
 }
 
 .chat-input :deep(.el-textarea__inner) {
-    min-height: 88px !important;
+    min-height: 76px !important;
     border-radius: 18px;
     padding: 12px 14px;
-    background-color: #f8fafc;
-    border: 1px solid rgba(226, 232, 240, 0.9);
+    background-color: var(--ui-surface-soft);
+    border: 1px solid var(--ui-border);
+    color: var(--ui-text);
     box-shadow: none;
     transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .chat-input :deep(.el-textarea__inner:focus) {
-    background-color: white;
-    border-color: rgba(147, 197, 253, 0.95);
-    box-shadow: 0 0 0 4px rgba(219, 234, 254, 0.9);
+    background-color: var(--ui-surface-strong);
+    border-color: var(--ui-primary);
+    box-shadow: 0 0 0 4px rgb(var(--ui-primary-rgb) / 0.14);
 }
 
 .assistant-composer {
@@ -1971,9 +1989,9 @@ watch(() => route.query.targetId, (newId) => {
     border: 1px solid color-mix(in srgb, var(--ui-primary) 14%, var(--ui-border));
     border-radius: 28px;
     background:
-        radial-gradient(circle at top left, rgba(var(--ui-primary-rgb), 0.1) 0%, transparent 34%),
+        radial-gradient(circle at top left, rgb(var(--ui-primary-rgb) / 0.1) 0%, transparent 34%),
         color-mix(in srgb, var(--ui-surface-strong) 96%, transparent);
-    box-shadow: 0 20px 40px rgba(15, 23, 42, 0.08);
+    box-shadow: var(--ui-shadow-md);
     overflow: visible;
 }
 
@@ -1981,9 +1999,10 @@ watch(() => route.query.targetId, (newId) => {
     position: relative;
     z-index: 4;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 12px;
-    padding: 14px 16px;
+    gap: 10px 12px;
+    padding: 12px 16px;
     border-bottom: 1px solid color-mix(in srgb, var(--ui-primary) 12%, var(--ui-border));
     overflow: visible;
     scrollbar-width: none;
@@ -2020,7 +2039,7 @@ watch(() => route.query.targetId, (newId) => {
     border: 1px solid var(--ui-border);
     border-radius: 18px;
     padding: 10px 12px 10px 14px;
-    background: color-mix(in srgb, var(--ui-primary) 10%, white);
+    background: color-mix(in srgb, var(--ui-primary) 10%, var(--ui-mix-base));
     position: relative;
     z-index: 2;
 }
@@ -2063,7 +2082,7 @@ watch(() => route.query.targetId, (newId) => {
     justify-content: center;
     border: 1px solid color-mix(in srgb, var(--ui-primary) 14%, var(--ui-border));
     border-radius: 14px;
-    background: color-mix(in srgb, var(--ui-surface-strong) 98%, white);
+    background: var(--ui-surface-strong);
     color: var(--ui-text-muted);
     font-size: 0.86rem;
     font-weight: 600;
@@ -2091,15 +2110,20 @@ watch(() => route.query.targetId, (newId) => {
 
 .assistant-toolbar__prompts {
     display: inline-flex;
-    flex: 1 0 420px;
+    flex: 1 1 260px;
     align-items: center;
     gap: 6px;
-    min-width: 420px;
+    min-width: 0;
+    overflow-x: auto;
     padding: 6px;
     border: 1px solid var(--ui-border);
     border-radius: 20px;
     background: color-mix(in srgb, var(--ui-surface-strong) 95%, transparent);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    scrollbar-width: none;
+}
+
+.assistant-toolbar__prompts::-webkit-scrollbar {
+    display: none;
 }
 
 .assistant-toolbar__prompt {
@@ -2118,7 +2142,7 @@ watch(() => route.query.targetId, (newId) => {
 }
 
 .assistant-toolbar__prompt:hover {
-    background: color-mix(in srgb, var(--ui-primary) 8%, white);
+    background: color-mix(in srgb, var(--ui-primary) 8%, var(--ui-mix-base));
 }
 
 .assistant-toolbar__status {
@@ -2224,7 +2248,7 @@ watch(() => route.query.targetId, (newId) => {
 
 /* Message highlight effect */
 .bg-primary-100 {
-    background-color: #e0e7ff !important;
+    background-color: var(--ui-primary-soft);
     transform: scale(1.02);
 }
 

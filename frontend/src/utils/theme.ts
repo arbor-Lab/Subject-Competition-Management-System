@@ -85,9 +85,9 @@ const mixHex = (hex: string, target: string, ratio: number) => {
   })
 }
 
-const withAlpha = (hex: string, alpha: number) => {
+const toRgbTriplet = (hex: string) => {
   const { r, g, b } = hexToRgb(hex)
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`
+  return `${r} ${g} ${b}`
 }
 
 export const getThemePreset = (id?: string | null) => {
@@ -109,28 +109,34 @@ export const applyThemeColor = (id?: string | null) => {
 
   const preset = getThemePreset(id)
   const root = document.documentElement
-  const primaryLight3 = mixHex(preset.primary, '#ffffff', 0.18)
-  const primaryLight5 = mixHex(preset.primary, '#ffffff', 0.32)
-  const primaryLight7 = mixHex(preset.primary, '#ffffff', 0.48)
-  const primaryLight8 = mixHex(preset.primary, '#ffffff', 0.62)
-  const primaryLight9 = mixHex(preset.primary, '#ffffff', 0.82)
-  const primaryDark2 = mixHex(preset.primary, '#000000', 0.18)
 
-  root.style.setProperty('--ui-primary', preset.primary)
-  root.style.setProperty('--ui-primary-strong', preset.strong)
-  root.style.setProperty('--ui-primary-soft', preset.soft)
-  root.style.setProperty('--ui-primary-rgb', `${hexToRgb(preset.primary).r} ${hexToRgb(preset.primary).g} ${hexToRgb(preset.primary).b}`)
-  root.style.setProperty('--ui-avatar-bg', preset.soft)
-  root.style.setProperty('--ui-avatar-text', preset.strong)
-  root.style.setProperty('--ui-primary-shadow', withAlpha(preset.primary, 0.26))
+  const scale50 = mixHex(preset.primary, '#ffffff', 0.92)
+  const scale100 = preset.soft
+  const scale200 = mixHex(preset.primary, '#ffffff', 0.72)
+  const scale300 = mixHex(preset.primary, '#ffffff', 0.52)
+  const scale400 = mixHex(preset.primary, '#ffffff', 0.28)
+  const scale500 = mixHex(preset.primary, '#ffffff', 0.12)
+  const scale700 = mixHex(preset.primary, preset.strong, 0.5)
+  const scale800 = preset.strong
+  const scale900 = mixHex(preset.strong, '#0f172a', 0.24)
+  const scale950 = mixHex(preset.strong, '#0f172a', 0.55)
 
-  root.style.setProperty('--el-color-primary', preset.primary)
-  root.style.setProperty('--el-color-primary-dark-2', primaryDark2)
-  root.style.setProperty('--el-color-primary-light-3', primaryLight3)
-  root.style.setProperty('--el-color-primary-light-5', primaryLight5)
-  root.style.setProperty('--el-color-primary-light-7', primaryLight7)
-  root.style.setProperty('--el-color-primary-light-8', primaryLight8)
-  root.style.setProperty('--el-color-primary-light-9', primaryLight9)
+  // Only set base dynamic accent tokens inline so Light (:root) and Dark (html.dark)
+  // semantic tokens and Element Plus --el-color-primary-* variables automatically
+  // recompute via CSS color-mix() whenever theme mode toggles.
+  root.style.setProperty('--ui-accent-base', preset.primary)
+  root.style.setProperty('--ui-accent-strong-base', preset.strong)
+  root.style.setProperty('--ui-primary-rgb', toRgbTriplet(preset.primary))
+  root.style.setProperty('--ui-primary-50-rgb', toRgbTriplet(scale50))
+  root.style.setProperty('--ui-primary-100-rgb', toRgbTriplet(scale100))
+  root.style.setProperty('--ui-primary-200-rgb', toRgbTriplet(scale200))
+  root.style.setProperty('--ui-primary-300-rgb', toRgbTriplet(scale300))
+  root.style.setProperty('--ui-primary-400-rgb', toRgbTriplet(scale400))
+  root.style.setProperty('--ui-primary-500-rgb', toRgbTriplet(scale500))
+  root.style.setProperty('--ui-primary-700-rgb', toRgbTriplet(scale700))
+  root.style.setProperty('--ui-primary-800-rgb', toRgbTriplet(scale800))
+  root.style.setProperty('--ui-primary-900-rgb', toRgbTriplet(scale900))
+  root.style.setProperty('--ui-primary-950-rgb', toRgbTriplet(scale950))
 }
 
 export const applyStoredThemeColor = () => {

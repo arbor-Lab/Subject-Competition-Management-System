@@ -116,6 +116,7 @@ onMounted(() => {
         </div>
       </template>
 
+      <div class="ui-table-scroll">
       <el-table v-loading="loading" data-testid="expert-review-table" :data="competitions.filter(c => c.status === 'REVIEWING')" style="width: 100%">
         <el-table-column :label="t('competition.title')" prop="title" min-width="200" show-overflow-tooltip />
         <el-table-column :label="t('competition.statusLabel')" width="120">
@@ -142,9 +143,9 @@ onMounted(() => {
             </div>
           </template>
         </el-table-column>
-        <el-table-column fixed="right" :label="t('common.actions')" width="200">
+        <el-table-column fixed="right" :label="t('common.actions')" width="210">
           <template #default="{ row }">
-            <div class="flex gap-2">
+            <div class="flex items-center gap-2 whitespace-nowrap">
               <el-button type="primary" size="small" @click="goToReview(row.id)">
                 {{ t('expert.goToReview') }}
               </el-button>
@@ -161,6 +162,7 @@ onMounted(() => {
           </template>
         </el-table-column>
       </el-table>
+      </div>
 
       <EmptyState
         v-if="!loading && competitions.filter(c => c.status === 'REVIEWING').length === 0"
@@ -194,7 +196,7 @@ onMounted(() => {
           <p class="text-sm text-[var(--ui-text-soft)] mb-4 line-clamp-2">{{ comp.description }}</p>
           
           <div class="flex justify-between items-center mt-auto">
-            <div class="text-xs text-primary-600">
+            <div class="text-xs text-primary-600 dark:text-primary-400">
               <el-tooltip :content="comp.matchReason">
                 <span>{{ t('expert.matchScore') }}: {{ getMatchPercent(comp.matchScore) }}%</span>
               </el-tooltip>

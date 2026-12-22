@@ -136,6 +136,7 @@ onMounted(() => {
 
     <div class="ui-panel appeal-page__panel" v-loading="loading">
       <div class="ui-panel__body !p-0">
+      <div class="ui-table-scroll">
       <el-table :data="appeals" stripe style="width: 100%">
         <template #empty>
           <div class="py-10">
@@ -206,6 +207,7 @@ onMounted(() => {
           </template>
         </el-table-column>
       </el-table>
+      </div>
       </div>
     </div>
 
@@ -334,39 +336,39 @@ onMounted(() => {
 }
 
 :deep(.appeal-action-button--primary.el-button) {
-  border-color: color-mix(in srgb, var(--ui-primary) 22%, white);
-  background: color-mix(in srgb, var(--ui-primary) 10%, white);
-  color: color-mix(in srgb, var(--ui-primary) 82%, black);
+  border-color: color-mix(in srgb, var(--ui-primary) 26%, var(--ui-border));
+  background: color-mix(in srgb, var(--ui-primary) 12%, var(--ui-mix-base));
+  color: var(--ui-primary-strong);
 }
 
 :deep(.appeal-action-button--primary.el-button:hover) {
-  border-color: color-mix(in srgb, var(--ui-primary) 36%, white);
-  background: color-mix(in srgb, var(--ui-primary) 16%, white);
-  color: color-mix(in srgb, var(--ui-primary) 88%, black);
+  border-color: color-mix(in srgb, var(--ui-primary) 42%, var(--ui-border));
+  background: color-mix(in srgb, var(--ui-primary) 18%, var(--ui-mix-base));
+  color: var(--ui-primary-strong);
 }
 
 :deep(.appeal-action-button--success.el-button) {
-  border-color: rgb(34 197 94 / 0.22);
-  background: rgb(34 197 94 / 0.08);
-  color: rgb(21 128 61);
+  border-color: var(--badge-success-border);
+  background: var(--badge-success-bg);
+  color: var(--badge-success-text);
 }
 
 :deep(.appeal-action-button--success.el-button:hover) {
-  border-color: rgb(34 197 94 / 0.32);
-  background: rgb(34 197 94 / 0.14);
-  color: rgb(22 101 52);
+  border-color: var(--badge-success-text);
+  background: color-mix(in srgb, var(--badge-success-text) 20%, transparent);
+  color: var(--badge-success-text);
 }
 
 :deep(.appeal-action-button--info.el-button) {
-  border-color: rgb(59 130 246 / 0.2);
-  background: rgb(59 130 246 / 0.08);
-  color: rgb(29 78 216);
+  border-color: var(--badge-primary-border);
+  background: var(--badge-primary-bg);
+  color: var(--badge-primary-text);
 }
 
 :deep(.appeal-action-button--info.el-button:hover) {
-  border-color: rgb(59 130 246 / 0.32);
-  background: rgb(59 130 246 / 0.14);
-  color: rgb(30 64 175);
+  border-color: var(--badge-primary-text);
+  background: color-mix(in srgb, var(--badge-primary-text) 20%, transparent);
+  color: var(--badge-primary-text);
 }
 
 </style>

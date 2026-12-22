@@ -257,7 +257,11 @@ export default {
     en: 'English',
     notPublic: 'Not public',
     remove: 'Remove',
-    download: 'Download'
+    download: 'Download',
+    clear: 'Clear',
+    lightMode: 'Light Mode',
+    darkMode: 'Dark Mode',
+    searchCompetitions: 'Search competitions...'
   },
   notification: {
     all: 'All',
@@ -282,7 +286,10 @@ export default {
     statistics: 'Statistics',
     expertTagManagement: 'Expert Tag Library',
     expertReviewCenter: 'Expert Review Center',
-    friends: 'My Friends'
+    friends: 'My Friends',
+    more: 'More',
+    menu: 'Navigation',
+    quickActions: 'Quick Actions'
   },
   expert: {
     reviewCenter: 'Expert Review Center',

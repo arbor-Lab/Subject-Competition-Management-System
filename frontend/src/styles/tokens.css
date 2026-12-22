@@ -1,0 +1,196 @@
+/* ==========================================================================
+   SCMS Three-Layer Design Tokens (Primitive -> Semantic -> Component)
+   Light (:root) and Dark (html.dark) symmetric token architecture
+   ========================================================================== */
+
+:root {
+  /* Layer 1: Primitives — Typography, Motion, Scale & Accent RGB Defaults */
+  --font-sans: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', 'Inter', 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  --motion-fast: 150ms;
+  --motion-base: 200ms;
+  --motion-ease: cubic-bezier(0.2, 0, 0, 1);
+
+  --ui-radius-sm: 8px;
+  --ui-radius-md: 16px;
+  --ui-radius-lg: 20px;
+  --page-max-width: 1240px;
+  --page-gap: 24px;
+
+  /* Dynamic theme base (updated by @/utils/theme applyThemeColor) */
+  --ui-accent-base: #5856e9;
+  --ui-accent-strong-base: #4338ca;
+  --ui-primary-50-rgb: 238 242 255;
+  --ui-primary-100-rgb: 224 231 255;
+  --ui-primary-200-rgb: 199 210 254;
+  --ui-primary-300-rgb: 165 180 252;
+  --ui-primary-400-rgb: 129 140 248;
+  --ui-primary-500-rgb: 99 102 241;
+  --ui-primary-rgb: 88 86 233;
+  --ui-primary-700-rgb: 79 70 229;
+  --ui-primary-800-rgb: 67 56 202;
+  --ui-primary-900-rgb: 55 48 163;
+  --ui-primary-950-rgb: 30 27 75;
+
+  /* Layer 2: Semantic Tokens (Light Mode) */
+  --ui-mix-base: #ffffff;
+  --ui-mix-contrast: #0f172a;
+
+  --ui-bg: #f4f7fb;
+  --ui-surface: #ffffff;
+  --ui-surface-strong: #ffffff;
+  --ui-surface-soft: #f8fbff;
+  --ui-overlay: rgba(255, 255, 255, 0.94);
+
+  --ui-border: rgba(148, 163, 184, 0.22);
+  --ui-border-strong: rgba(148, 163, 184, 0.34);
+
+  --ui-text: #0f172a;
+  --ui-text-muted: #475569;
+  --ui-text-soft: #64748b;
+  --ui-text-faint: #94a3b8;
+
+  --ui-primary: var(--ui-accent-base, #5856e9);
+  --ui-primary-strong: var(--ui-accent-strong-base, #4338ca);
+  --ui-primary-soft: color-mix(in srgb, var(--ui-primary) 12%, var(--ui-mix-base));
+  --ui-avatar-bg: var(--ui-primary-soft);
+  --ui-avatar-text: var(--ui-primary-strong);
+  --ui-primary-shadow: rgb(var(--ui-primary-rgb) / 0.26);
+
+  --ui-tooltip-bg: rgba(15, 23, 42, 0.94);
+  --ui-shadow-sm: 0 10px 30px rgba(15, 23, 42, 0.06);
+  --ui-shadow-md: 0 18px 40px rgba(15, 23, 42, 0.08);
+
+  /* Design System Constitution Semantic Aliases */
+  --bg-canvas: var(--ui-bg);
+  --bg-surface: var(--ui-surface-strong);
+  --bg-elevated: var(--ui-overlay);
+  --text-primary: var(--ui-text);
+  --text-secondary: var(--ui-text-muted);
+  --text-tertiary: var(--ui-text-soft);
+  --border-subtle: var(--ui-border);
+  --border-strong: var(--ui-border-strong);
+  --accent-primary: var(--ui-primary);
+  --accent-soft: var(--ui-primary-soft);
+  --status-success: #047857;
+  --status-warning: #c2410c;
+  --status-danger: #b91c1c;
+  --status-neutral: #475569;
+
+  /* Layer 3: Component Tokens — Status Badges, Metric Tiles, Skeletons (Light) */
+  --badge-primary-text: #4338ca;
+  --badge-primary-bg: rgba(99, 102, 241, 0.12);
+  --badge-primary-border: rgba(99, 102, 241, 0.22);
+  --badge-primary-solid-bg: var(--ui-primary);
+  --metric-primary-bg: rgba(99, 102, 241, 0.14);
+
+  --badge-success-text: #047857;
+  --badge-success-bg: rgba(16, 185, 129, 0.12);
+  --badge-success-border: rgba(16, 185, 129, 0.24);
+  --badge-success-solid-bg: #059669;
+  --metric-success-bg: rgba(16, 185, 129, 0.14);
+
+  --badge-warning-text: #c2410c;
+  --badge-warning-bg: rgba(249, 115, 22, 0.12);
+  --badge-warning-border: rgba(249, 115, 22, 0.24);
+  --badge-warning-solid-bg: #ea580c;
+  --metric-warning-bg: rgba(249, 115, 22, 0.14);
+
+  --badge-danger-text: #b91c1c;
+  --badge-danger-bg: rgba(239, 68, 68, 0.12);
+  --badge-danger-border: rgba(239, 68, 68, 0.24);
+  --badge-danger-solid-bg: #dc2626;
+  --metric-danger-bg: rgba(239, 68, 68, 0.14);
+
+  --badge-neutral-text: #475569;
+  --badge-neutral-bg: rgba(148, 163, 184, 0.14);
+  --badge-neutral-border: rgba(148, 163, 184, 0.26);
+  --badge-neutral-solid-bg: #475569;
+  --metric-neutral-bg: rgba(148, 163, 184, 0.16);
+
+  --skeleton-bg-start: rgba(255, 255, 255, 0.88);
+  --skeleton-bg-end: rgba(241, 245, 249, 0.94);
+  --skeleton-shimmer: rgba(255, 255, 255, 0.62);
+
+  --empty-state-bg: rgba(255, 255, 255, 0.52);
+  --scrollbar-thumb: rgba(148, 163, 184, 0.45);
+  --scrollbar-thumb-hover: rgba(100, 116, 139, 0.65);
+}
+
+html.dark {
+  /* Layer 2: Semantic Tokens (Dark Mode) */
+  --ui-mix-base: #0f172a;
+  --ui-mix-contrast: #f8fafc;
+
+  --ui-bg: #0b1120;
+  --ui-surface: #111c30;
+  --ui-surface-strong: #0f172a;
+  --ui-surface-soft: #162238;
+  --ui-overlay: rgba(15, 23, 42, 0.94);
+
+  --ui-border: rgba(148, 163, 184, 0.18);
+  --ui-border-strong: rgba(148, 163, 184, 0.28);
+
+  --ui-text: #e2e8f0;
+  --ui-text-muted: #cbd5e1;
+  --ui-text-soft: #94a3b8;
+  --ui-text-faint: #64748b;
+
+  --ui-primary: color-mix(in srgb, var(--ui-accent-base, #5856e9) 74%, var(--ui-mix-contrast));
+  --ui-primary-strong: color-mix(in srgb, var(--ui-accent-base, #5856e9) 56%, var(--ui-mix-contrast));
+  --ui-primary-soft: rgb(var(--ui-primary-rgb) / 0.18);
+  --ui-avatar-bg: rgb(var(--ui-primary-rgb) / 0.22);
+  --ui-avatar-text: var(--ui-primary-strong);
+  --ui-primary-shadow: rgb(var(--ui-primary-rgb) / 0.34);
+
+  --ui-tooltip-bg: rgba(2, 6, 23, 0.96);
+  --ui-shadow-sm: 0 14px 32px rgba(2, 6, 23, 0.36);
+  --ui-shadow-md: 0 22px 48px rgba(2, 6, 23, 0.48);
+
+  /* Design System Constitution Status Aliases (Dark) */
+  --status-success: #6ee7b7;
+  --status-warning: #fdba74;
+  --status-danger: #fca5a5;
+  --status-neutral: #cbd5e1;
+
+  /* Layer 3: Component Tokens — WCAG AA >= 4.5:1 Contrast (Dark) */
+  --badge-primary-text: #a5b4fc;
+  --badge-primary-bg: rgba(129, 140, 248, 0.16);
+  --badge-primary-border: rgba(165, 180, 252, 0.28);
+  --badge-primary-solid-bg: var(--ui-accent-base, #5856e9);
+  --metric-primary-bg: rgba(129, 140, 248, 0.18);
+
+  --badge-success-text: #6ee7b7;
+  --badge-success-bg: rgba(16, 185, 129, 0.16);
+  --badge-success-border: rgba(110, 231, 183, 0.28);
+  --badge-success-solid-bg: #059669;
+  --metric-success-bg: rgba(16, 185, 129, 0.18);
+
+  --badge-warning-text: #fdba74;
+  --badge-warning-bg: rgba(249, 115, 22, 0.16);
+  --badge-warning-border: rgba(253, 186, 116, 0.28);
+  --badge-warning-solid-bg: #d97706;
+  --metric-warning-bg: rgba(249, 115, 22, 0.18);
+
+  --badge-danger-text: #fca5a5;
+  --badge-danger-bg: rgba(239, 68, 68, 0.16);
+  --badge-danger-border: rgba(252, 165, 165, 0.28);
+  --badge-danger-solid-bg: #dc2626;
+  --metric-danger-bg: rgba(239, 68, 68, 0.18);
+
+  --badge-neutral-text: #cbd5e1;
+  --badge-neutral-bg: rgba(148, 163, 184, 0.16);
+  --badge-neutral-border: rgba(203, 213, 225, 0.24);
+  --badge-neutral-solid-bg: #475569;
+  --metric-neutral-bg: rgba(148, 163, 184, 0.18);
+
+  --skeleton-bg-start: rgba(30, 41, 59, 0.72);
+  --skeleton-bg-end: rgba(15, 23, 42, 0.88);
+  --skeleton-shimmer: rgba(148, 163, 184, 0.14);
+
+  --empty-state-bg: rgba(15, 23, 42, 0.56);
+  --scrollbar-thumb: rgba(148, 163, 184, 0.28);
+  --scrollbar-thumb-hover: rgba(148, 163, 184, 0.48);
+}

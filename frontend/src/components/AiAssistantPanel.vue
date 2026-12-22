@@ -435,8 +435,8 @@ onBeforeUnmount(() => {
   overflow: hidden;
   border-radius: 28px;
   border: 1px solid var(--ui-border);
-  background: color-mix(in srgb, var(--ui-surface) 94%, white 6%);
-  box-shadow: 0 28px 80px rgba(15, 23, 42, 0.14);
+  background: var(--ui-overlay);
+  box-shadow: var(--ui-shadow-md);
   backdrop-filter: blur(20px);
   transform-origin: calc(100% - 32px) calc(100% + 48px);
   transition: box-shadow 0.24s ease, border-color 0.24s ease, transform 0.24s ease, filter 0.24s ease;
@@ -449,7 +449,7 @@ onBeforeUnmount(() => {
   border-radius: inherit;
   pointer-events: none;
   opacity: 0;
-  box-shadow: inset 0 0 0 1px rgba(var(--ui-primary-rgb), 0.1);
+  box-shadow: inset 0 0 0 1px rgb(var(--ui-primary-rgb) / 0.14);
   transition: opacity 0.24s ease, box-shadow 0.24s ease;
 }
 
@@ -457,22 +457,22 @@ onBeforeUnmount(() => {
   transform: translateY(-6px) scale(1.01);
   border-color: color-mix(in srgb, var(--ui-primary) 34%, var(--ui-border));
   box-shadow:
-    0 34px 90px rgba(15, 23, 42, 0.18),
-    0 0 0 10px rgba(var(--ui-primary-rgb), 0.1);
+    var(--ui-shadow-md),
+    0 0 0 10px rgb(var(--ui-primary-rgb) / 0.12);
 }
 
 .ai-shell--dragging .ai-panel::after {
   opacity: 1;
   box-shadow:
-    inset 0 0 0 1px rgba(var(--ui-primary-rgb), 0.16),
-    inset 0 18px 36px rgba(var(--ui-primary-rgb), 0.04);
+    inset 0 0 0 1px rgb(var(--ui-primary-rgb) / 0.18),
+    inset 0 18px 36px rgb(var(--ui-primary-rgb) / 0.06);
 }
 
 .ai-panel__header {
   padding: 16px 16px 12px;
   border-bottom: 1px solid var(--ui-border);
   background:
-    linear-gradient(180deg, color-mix(in srgb, var(--ui-primary-soft) 42%, white) 0%, color-mix(in srgb, var(--ui-surface) 94%, white 6%) 100%);
+    linear-gradient(180deg, color-mix(in srgb, var(--ui-primary-soft) 42%, var(--ui-mix-base)) 0%, var(--ui-surface-strong) 100%);
 }
 
 .ai-panel__drag-region {
@@ -486,7 +486,7 @@ onBeforeUnmount(() => {
 
 .ai-shell--dragging .ai-panel__header {
   background:
-    linear-gradient(180deg, color-mix(in srgb, var(--ui-primary-soft) 58%, white) 0%, color-mix(in srgb, var(--ui-surface) 96%, white 4%) 100%);
+    linear-gradient(180deg, color-mix(in srgb, var(--ui-primary-soft) 58%, var(--ui-mix-base)) 0%, var(--ui-surface-strong) 100%);
 }
 
 .ai-panel__eyebrow {
@@ -567,17 +567,17 @@ onBeforeUnmount(() => {
   justify-content: center;
   border-radius: 999px;
   color: var(--ui-text-faint);
-  background: color-mix(in srgb, var(--ui-surface) 85%, white 15%);
+  background: var(--ui-surface-soft);
   transition: all 0.2s ease;
 }
 
 .ai-panel__mode-help:hover {
   color: var(--ui-primary-strong);
-  background: color-mix(in srgb, var(--ui-primary) 10%, white 90%);
+  background: color-mix(in srgb, var(--ui-primary) 12%, var(--ui-mix-base));
 }
 
 .ai-panel__mode--idle {
-  background: color-mix(in srgb, var(--ui-surface-soft) 88%, white 12%);
+  background: var(--ui-surface-soft);
   color: var(--ui-text-soft);
 }
 
@@ -587,8 +587,8 @@ onBeforeUnmount(() => {
 }
 
 .ai-panel__mode--active {
-  border-color: color-mix(in srgb, var(--ui-primary) 24%, var(--ui-border));
-  background: color-mix(in srgb, var(--ui-primary) 10%, white 90%);
+  border-color: color-mix(in srgb, var(--ui-primary) 28%, var(--ui-border));
+  background: color-mix(in srgb, var(--ui-primary) 12%, var(--ui-mix-base));
   color: var(--ui-primary-strong);
   box-shadow: var(--ui-shadow-sm);
 }
@@ -601,7 +601,7 @@ onBeforeUnmount(() => {
   gap: 12px;
   border: 1px solid var(--ui-border);
   border-radius: 16px;
-  background: color-mix(in srgb, var(--ui-surface-soft) 90%, white 10%);
+  background: var(--ui-surface-soft);
   padding: 10px 12px;
 }
 
@@ -638,7 +638,7 @@ onBeforeUnmount(() => {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  background: color-mix(in srgb, var(--ui-surface-soft) 68%, white 32%);
+  background: var(--ui-surface-soft);
   padding: 14px;
   display: flex;
   flex-direction: column;
@@ -648,13 +648,13 @@ onBeforeUnmount(() => {
 .ai-panel__summary {
   border-radius: 18px;
   border: 1px solid var(--ui-border);
-  background: color-mix(in srgb, var(--ui-surface) 94%, white 6%);
+  background: var(--ui-surface-strong);
   padding: 14px;
 }
 
 .ai-panel__footer {
   border-top: 1px solid var(--ui-border);
-  background: color-mix(in srgb, var(--ui-surface) 96%, white 4%);
+  background: var(--ui-surface-strong);
   padding: 12px 14px 14px;
 }
 
@@ -666,9 +666,9 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   border-radius: 999px;
-  background: linear-gradient(135deg, var(--ui-primary-strong) 0%, var(--ui-primary) 100%);
-  color: white;
-  box-shadow: 0 18px 35px rgba(var(--ui-primary-rgb), 0.28);
+  background: linear-gradient(135deg, var(--ui-accent-strong-base, var(--ui-primary-strong)) 0%, var(--ui-accent-base, var(--ui-primary)) 100%);
+  color: #ffffff;
+  box-shadow: 0 18px 35px rgb(var(--ui-primary-rgb) / 0.28);
   transition: transform 0.24s ease, border-radius 0.28s ease, box-shadow 0.24s ease, opacity 0.2s ease;
   touch-action: none;
 }
@@ -690,7 +690,7 @@ onBeforeUnmount(() => {
   border-radius: 999px;
   pointer-events: none;
   opacity: 0;
-  background: radial-gradient(circle, rgba(var(--ui-primary-rgb), 0.24) 0%, rgba(var(--ui-primary-rgb), 0.08) 42%, transparent 72%);
+  background: radial-gradient(circle, rgb(var(--ui-primary-rgb) / 0.24) 0%, rgb(var(--ui-primary-rgb) / 0.08) 42%, transparent 72%);
   transform: scale(0.9);
   transition: opacity 0.22s ease, transform 0.22s ease;
 }
@@ -698,8 +698,8 @@ onBeforeUnmount(() => {
 .ai-shell--dragging .ai-launcher {
   transform: translateY(-4px) scale(1.06) rotate(-5deg);
   box-shadow:
-    0 26px 42px rgba(var(--ui-primary-rgb), 0.34),
-    0 0 0 8px rgba(var(--ui-primary-rgb), 0.12);
+    0 26px 42px rgb(var(--ui-primary-rgb) / 0.34),
+    0 0 0 8px rgb(var(--ui-primary-rgb) / 0.12);
 }
 
 .ai-shell--dragging .ai-launcher::after {
