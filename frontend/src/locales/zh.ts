@@ -269,7 +269,11 @@ export default {
     en: 'English',
     notPublic: '未公开',
     remove: '移除',
-    download: '下载'
+    download: '下载',
+    clear: '清空',
+    lightMode: '浅色模式',
+    darkMode: '深色模式',
+    searchCompetitions: '搜索竞赛...'
   },
   notification: {
     all: '全部',
@@ -296,7 +300,10 @@ export default {
     statistics: '数据统计',
     expertTagManagement: '领域与能力治理',
     expertReviewCenter: '专家评审中心',
-    friends: '我的好友'
+    friends: '我的好友',
+    more: '更多',
+    menu: '导航菜单',
+    quickActions: '快捷操作'
   },
   expert: {
     reviewCenter: '专家评审中心',

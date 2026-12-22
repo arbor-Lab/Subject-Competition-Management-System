@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, watch } from 'vue'
 import { getCompetitions, reserveCompetition, cancelReservation, getMyReservations } from '@/api/competition'
 import { getRecommendedCompetitions } from '@/api/recommendation'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { Search, Bell, Calendar, BellFilled, Star } from '@element-plus/icons-vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -39,6 +39,7 @@ interface Competition {
 }
 
 const router = useRouter()
+const route = useRoute()
 const authStore = useAuthStore()
 const competitions = ref<Competition[]>([])
 const recommendedCompetitions = ref<Competition[]>([])
@@ -47,7 +48,11 @@ const recommendedLoading = ref(false)
 const reservedCompetitionIds = ref<Set<number>>(new Set())
 const { t, locale } = useI18n()
 const activeTab = ref('ALL') // ALL, REGISTERING, SOON, COMPETING, ENDED
-const keyword = ref('')
+const readRouteKeyword = () => {
+  const raw = route.query.q ?? route.query.keyword
+  return typeof raw === 'string' ? raw.trim() : ''
+}
+const keyword = ref(readRouteKeyword())
 const statusTabs = ['ALL', 'PUBLISHED', 'REGISTRATION', 'PREPARING', 'ONGOING', 'REVIEWING', 'RESULT_ANNOUNCED', 'ENDED', 'CANCELLED']
 
 const fetchCompetitions = async () => {
@@ -96,6 +101,25 @@ const fetchRecommended = async () => {
 const handleTabChange = () => {
     fetchCompetitions()
 }
+
+const handleClearKeyword = () => {
+    keyword.value = ''
+    if (route.query.q || route.query.keyword) {
+        router.replace({ path: '/', query: {} })
+    }
+    fetchCompetitions()
+}
+
+watch(
+    () => [route.query.q, route.query.keyword],
+    () => {
+        const nextKeyword = readRouteKeyword()
+        if (nextKeyword !== keyword.value) {
+            keyword.value = nextKeyword
+            fetchCompetitions()
+        }
+    }
+)
 
 const isReserved = (compId: number) => {
     return reservedCompetitionIds.value.has(compId)
@@ -243,7 +267,7 @@ const getCompetitionTimeInfo = (comp: Competition) => {
               size="large"
               :placeholder="t('competition.filterPlaceholder')"
               class="competition-list-search__input"
-              @clear="fetchCompetitions"
+              @clear="handleClearKeyword"
               @keyup.enter="fetchCompetitions"
             >
               <template #prefix>
@@ -454,7 +478,7 @@ const getCompetitionTimeInfo = (comp: Competition) => {
   border: 1px solid var(--ui-border);
   border-radius: calc(var(--ui-radius-lg) - 4px);
   background:
-    linear-gradient(180deg, color-mix(in srgb, var(--ui-surface-strong) 88%, white 12%) 0%, var(--ui-surface-soft) 100%);
+    linear-gradient(180deg, var(--ui-surface-strong) 0%, var(--ui-surface-soft) 100%);
   box-shadow: var(--ui-shadow-sm);
 }
 
@@ -491,7 +515,7 @@ const getCompetitionTimeInfo = (comp: Competition) => {
 .competition-list-search__input :deep(.el-input__wrapper) {
   min-height: 46px;
   border-radius: 16px 0 0 16px;
-  background: color-mix(in srgb, var(--ui-surface) 90%, white 10%);
+  background: var(--ui-surface-strong);
   box-shadow: 0 0 0 1px var(--ui-border) inset;
 }
 
@@ -538,7 +562,7 @@ const getCompetitionTimeInfo = (comp: Competition) => {
   padding: 10px 14px;
   border-radius: 999px;
   border: 1px solid var(--ui-border);
-  background: color-mix(in srgb, var(--ui-surface) 88%, white 12%);
+  background: var(--ui-surface-strong);
   color: var(--ui-text-soft);
   font-size: 0.78rem;
   font-weight: 700;

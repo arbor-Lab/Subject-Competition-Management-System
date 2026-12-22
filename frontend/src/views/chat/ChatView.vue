@@ -2020,7 +2020,7 @@ watch(() => route.query.targetId, (newId) => {
     border: 1px solid var(--ui-border);
     border-radius: 18px;
     padding: 10px 12px 10px 14px;
-    background: color-mix(in srgb, var(--ui-primary) 10%, white);
+    background: color-mix(in srgb, var(--ui-primary) 10%, var(--ui-mix-base));
     position: relative;
     z-index: 2;
 }
@@ -2063,7 +2063,7 @@ watch(() => route.query.targetId, (newId) => {
     justify-content: center;
     border: 1px solid color-mix(in srgb, var(--ui-primary) 14%, var(--ui-border));
     border-radius: 14px;
-    background: color-mix(in srgb, var(--ui-surface-strong) 98%, white);
+    background: var(--ui-surface-strong);
     color: var(--ui-text-muted);
     font-size: 0.86rem;
     font-weight: 600;
@@ -2118,7 +2118,7 @@ watch(() => route.query.targetId, (newId) => {
 }
 
 .assistant-toolbar__prompt:hover {
-    background: color-mix(in srgb, var(--ui-primary) 8%, white);
+    background: color-mix(in srgb, var(--ui-primary) 8%, var(--ui-mix-base));
 }
 
 .assistant-toolbar__status {
@@ -2224,7 +2224,7 @@ watch(() => route.query.targetId, (newId) => {
 
 /* Message highlight effect */
 .bg-primary-100 {
-    background-color: #e0e7ff !important;
+    background-color: var(--ui-primary-soft);
     transform: scale(1.02);
 }
 

@@ -1,0 +1,387 @@
+/* ==========================================================================
+   Element Plus 2.x CSS Variable Bridge (Light & Dark)
+   Uses html:root (0,1,1) and html.dark:root (0,2,1) so bridged tokens cleanly
+   override Element Plus defaults regardless of CSS import order, without
+   specificity hacks.
+   ========================================================================== */
+
+html:root {
+  /* Primary palette dynamically linked to --ui-primary & --ui-mix-base */
+  --el-color-primary: var(--ui-primary);
+  --el-color-primary-light-3: color-mix(in srgb, var(--ui-primary) 70%, var(--ui-mix-base));
+  --el-color-primary-light-5: color-mix(in srgb, var(--ui-primary) 50%, var(--ui-mix-base));
+  --el-color-primary-light-7: color-mix(in srgb, var(--ui-primary) 30%, var(--ui-mix-base));
+  --el-color-primary-light-8: color-mix(in srgb, var(--ui-primary) 20%, var(--ui-mix-base));
+  --el-color-primary-light-9: color-mix(in srgb, var(--ui-primary) 10%, var(--ui-mix-base));
+  --el-color-primary-dark-2: color-mix(in srgb, var(--ui-primary) 80%, var(--ui-mix-contrast));
+
+  /* Semantic status hues */
+  --el-color-success: #059669;
+  --el-color-warning: #d97706;
+  --el-color-danger: #dc2626;
+  --el-color-error: #dc2626;
+  --el-color-info: #64748b;
+
+  /* Backgrounds */
+  --el-bg-color: var(--ui-surface-strong);
+  --el-bg-color-page: var(--ui-bg);
+  --el-bg-color-overlay: var(--ui-overlay);
+
+  /* Fills */
+  --el-fill-color: #f1f5f9;
+  --el-fill-color-light: var(--ui-surface-soft);
+  --el-fill-color-lighter: #f8fafc;
+  --el-fill-color-extra-light: #fbfdff;
+  --el-fill-color-dark: #e2e8f0;
+  --el-fill-color-darker: #cbd5e1;
+  --el-fill-color-blank: var(--ui-surface-strong);
+
+  /* Typography & Text */
+  --el-font-family: var(--font-sans);
+  --el-text-color-primary: var(--ui-text);
+  --el-text-color-regular: var(--ui-text-muted);
+  --el-text-color-secondary: var(--ui-text-soft);
+  --el-text-color-placeholder: var(--ui-text-faint);
+  --el-text-color-disabled: #94a3b8;
+
+  /* Borders */
+  --el-border-color: var(--ui-border-strong);
+  --el-border-color-light: var(--ui-border);
+  --el-border-color-lighter: rgba(148, 163, 184, 0.14);
+  --el-border-color-extra-light: rgba(148, 163, 184, 0.08);
+  --el-border-color-dark: rgba(100, 116, 139, 0.34);
+  --el-border-color-hover: var(--ui-primary);
+
+  /* Radius, Mask & Shadows */
+  --el-border-radius-base: 12px;
+  --el-border-radius-small: 8px;
+  --el-border-radius-round: 9999px;
+  --el-mask-color: rgba(255, 255, 255, 0.78);
+  --el-box-shadow-light: var(--ui-shadow-sm);
+  --el-box-shadow: var(--ui-shadow-md);
+
+  /* Table variables */
+  --el-table-bg-color: var(--ui-surface-strong);
+  --el-table-tr-bg-color: var(--ui-surface-strong);
+  --el-table-header-bg-color: var(--ui-surface-soft);
+  --el-table-row-hover-bg-color: color-mix(in srgb, var(--ui-primary) 5%, var(--ui-surface-strong));
+  --el-table-current-row-bg-color: color-mix(in srgb, var(--ui-primary) 9%, var(--ui-surface-strong));
+  --el-table-border-color: var(--ui-border);
+  --el-table-text-color: var(--ui-text-muted);
+  --el-table-header-text-color: var(--ui-text-soft);
+  --el-table-fixed-box-shadow: var(--ui-shadow-sm);
+
+  /* Card / Descriptions / Dialog / Drawer */
+  --el-card-bg-color: var(--ui-surface-strong);
+  --el-card-border-color: var(--ui-border);
+  --el-descriptions-item-bordered-label-background: var(--ui-surface-soft);
+  --el-dialog-bg-color: var(--ui-surface-strong);
+  --el-drawer-bg-color: var(--ui-surface-strong);
+}
+
+html.dark:root {
+  /* Dark primary scale mixed toward dark surface (--ui-mix-base: #0f172a) */
+  --el-color-primary: var(--ui-primary);
+  --el-color-primary-light-3: color-mix(in srgb, var(--ui-primary) 72%, var(--ui-mix-base));
+  --el-color-primary-light-5: color-mix(in srgb, var(--ui-primary) 52%, var(--ui-mix-base));
+  --el-color-primary-light-7: color-mix(in srgb, var(--ui-primary) 32%, var(--ui-mix-base));
+  --el-color-primary-light-8: color-mix(in srgb, var(--ui-primary) 22%, var(--ui-mix-base));
+  --el-color-primary-light-9: color-mix(in srgb, var(--ui-primary) 14%, var(--ui-mix-base));
+  --el-color-primary-dark-2: color-mix(in srgb, var(--ui-primary) 82%, var(--ui-mix-contrast));
+
+  /* Semantic status hues tuned for dark surface contrast */
+  --el-color-success: #34d399;
+  --el-color-success-light-3: color-mix(in srgb, #34d399 70%, var(--ui-mix-base));
+  --el-color-success-light-5: color-mix(in srgb, #34d399 50%, var(--ui-mix-base));
+  --el-color-success-light-7: color-mix(in srgb, #34d399 30%, var(--ui-mix-base));
+  --el-color-success-light-8: rgba(16, 185, 129, 0.22);
+  --el-color-success-light-9: rgba(16, 185, 129, 0.14);
+
+  --el-color-warning: #fb923c;
+  --el-color-warning-light-3: color-mix(in srgb, #fb923c 70%, var(--ui-mix-base));
+  --el-color-warning-light-5: color-mix(in srgb, #fb923c 50%, var(--ui-mix-base));
+  --el-color-warning-light-7: color-mix(in srgb, #fb923c 30%, var(--ui-mix-base));
+  --el-color-warning-light-8: rgba(249, 115, 22, 0.22);
+  --el-color-warning-light-9: rgba(249, 115, 22, 0.14);
+
+  --el-color-danger: #f87171;
+  --el-color-danger-light-3: color-mix(in srgb, #f87171 70%, var(--ui-mix-base));
+  --el-color-danger-light-5: color-mix(in srgb, #f87171 50%, var(--ui-mix-base));
+  --el-color-danger-light-7: color-mix(in srgb, #f87171 30%, var(--ui-mix-base));
+  --el-color-danger-light-8: rgba(239, 68, 68, 0.22);
+  --el-color-danger-light-9: rgba(239, 68, 68, 0.14);
+  --el-color-error: #f87171;
+
+  --el-color-info: #94a3b8;
+  --el-color-info-light-8: rgba(148, 163, 184, 0.22);
+  --el-color-info-light-9: rgba(148, 163, 184, 0.14);
+
+  /* Backgrounds */
+  --el-bg-color: var(--ui-surface-strong);
+  --el-bg-color-page: var(--ui-bg);
+  --el-bg-color-overlay: var(--ui-overlay);
+
+  /* Fills */
+  --el-fill-color: #1e293b;
+  --el-fill-color-light: var(--ui-surface-soft);
+  --el-fill-color-lighter: #141f33;
+  --el-fill-color-extra-light: #111b2d;
+  --el-fill-color-dark: #263449;
+  --el-fill-color-darker: #334155;
+  --el-fill-color-blank: var(--ui-surface-strong);
+
+  /* Text */
+  --el-text-color-primary: var(--ui-text);
+  --el-text-color-regular: var(--ui-text-muted);
+  --el-text-color-secondary: var(--ui-text-soft);
+  --el-text-color-placeholder: var(--ui-text-faint);
+  --el-text-color-disabled: #64748b;
+
+  /* Borders */
+  --el-border-color: var(--ui-border-strong);
+  --el-border-color-light: var(--ui-border);
+  --el-border-color-lighter: rgba(148, 163, 184, 0.12);
+  --el-border-color-extra-light: rgba(148, 163, 184, 0.08);
+  --el-border-color-dark: rgba(148, 163, 184, 0.34);
+  --el-border-color-hover: var(--ui-primary);
+
+  /* Mask & Shadows */
+  --el-mask-color: rgba(11, 17, 32, 0.76);
+  --el-box-shadow-light: var(--ui-shadow-sm);
+  --el-box-shadow: var(--ui-shadow-md);
+
+  /* Table variables */
+  --el-table-bg-color: var(--ui-surface-strong);
+  --el-table-tr-bg-color: var(--ui-surface-strong);
+  --el-table-header-bg-color: var(--ui-surface-soft);
+  --el-table-row-hover-bg-color: color-mix(in srgb, var(--ui-primary) 10%, var(--ui-surface-strong));
+  --el-table-current-row-bg-color: color-mix(in srgb, var(--ui-primary) 16%, var(--ui-surface-strong));
+  --el-table-border-color: var(--ui-border);
+  --el-table-text-color: var(--ui-text-muted);
+  --el-table-header-text-color: var(--ui-text-soft);
+  --el-table-fixed-box-shadow: var(--ui-shadow-md);
+
+  /* Card / Descriptions / Dialog / Drawer */
+  --el-card-bg-color: var(--ui-surface-strong);
+  --el-card-border-color: var(--ui-border);
+  --el-descriptions-item-bordered-label-background: var(--ui-surface-soft);
+  --el-dialog-bg-color: var(--ui-surface-strong);
+  --el-drawer-bg-color: var(--ui-surface-strong);
+}
+
+/* ==========================================================================
+   Element Plus Component Surface & Geometry Refinements
+   ========================================================================== */
+
+.el-avatar {
+  background-color: var(--ui-avatar-bg);
+  color: var(--ui-avatar-text);
+  font-weight: 600;
+}
+
+.el-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.el-button {
+  border-radius: 12px;
+  font-weight: 600;
+}
+
+/* Ensure solid primary buttons maintain WCAG AA white-text contrast in dark mode */
+html.dark .el-button--primary:not(.is-plain):not(.is-link):not(.is-text) {
+  --el-button-bg-color: var(--ui-accent-base, #5856e9);
+  --el-button-border-color: var(--ui-accent-base, #5856e9);
+  --el-button-hover-bg-color: color-mix(in srgb, var(--ui-accent-base, #5856e9) 84%, var(--ui-mix-contrast));
+  --el-button-hover-border-color: color-mix(in srgb, var(--ui-accent-base, #5856e9) 84%, var(--ui-mix-contrast));
+  --el-button-active-bg-color: var(--ui-accent-strong-base, #4338ca);
+  --el-button-active-border-color: var(--ui-accent-strong-base, #4338ca);
+}
+
+.el-input__wrapper,
+.el-textarea__inner,
+.el-select__wrapper,
+.el-radio-button__inner {
+  border-radius: 12px;
+}
+
+.el-pagination.is-background .btn-next,
+.el-pagination.is-background .btn-prev,
+.el-pagination.is-background .el-pager li {
+  border-radius: 10px;
+}
+
+/* Safe el-tag layout: prevents table overflow and CJK vertical clipping */
+.el-tag {
+  max-width: 100%;
+  border-radius: var(--ui-radius-sm);
+}
+
+.el-tag .el-tag__content {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.el-tag .el-icon,
+.el-tag [class*="el-icon"] {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+}
+
+.el-progress-bar__inner {
+  background: linear-gradient(90deg, var(--ui-accent-base, var(--ui-primary)) 0%, rgb(var(--ui-primary-400-rgb)) 100%);
+}
+
+.el-rate__icon.is-active {
+  color: color-mix(in srgb, var(--ui-primary) 68%, #f59e0b);
+}
+
+/* Table defaults for clean dark mode & tabular figures */
+.el-table {
+  --el-table-bg-color: var(--ui-surface-strong);
+  --el-table-tr-bg-color: var(--ui-surface-strong);
+  --el-table-header-bg-color: var(--ui-surface-soft);
+  background-color: var(--el-table-bg-color);
+  color: var(--el-table-text-color);
+}
+
+.el-table th.el-table__cell {
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.el-table .cell {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Responsive Dialog & Drawer foundations */
+.el-dialog {
+  max-width: min(92vw, calc(100vw - 32px));
+  border-radius: var(--ui-radius-lg);
+  overflow: hidden;
+  border: 1px solid var(--ui-border);
+  background: var(--ui-surface-strong);
+  box-shadow: var(--ui-shadow-md);
+}
+
+.el-dialog__header {
+  margin-right: 0;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--ui-border);
+}
+
+.el-dialog__title {
+  color: var(--ui-text);
+  font-weight: 700;
+}
+
+.el-dialog__body {
+  padding: 24px;
+  color: var(--ui-text);
+  max-height: 75vh;
+  overflow-y: auto;
+}
+
+.el-dialog__footer {
+  padding: 16px 24px 20px;
+  border-top: 1px solid var(--ui-border);
+}
+
+.el-drawer {
+  border-left: 1px solid var(--ui-border);
+  background: var(--ui-overlay);
+  box-shadow: var(--ui-shadow-md);
+  backdrop-filter: blur(16px);
+}
+
+.el-drawer.btt {
+  border-left: none;
+  border-top: 1px solid var(--ui-border);
+  border-radius: 20px 20px 0 0;
+}
+
+.el-drawer__header {
+  margin-bottom: 0;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--ui-border);
+  color: var(--ui-text);
+}
+
+.el-drawer__body {
+  padding: 20px 24px;
+  color: var(--ui-text);
+}
+
+.el-drawer__footer {
+  padding: 16px 24px 20px;
+  border-top: 1px solid var(--ui-border);
+}
+
+/* Floating Overlays (Popover / Dropdown / Picker): allowed translucent material */
+.el-popover.el-popper,
+.el-popper.is-light,
+.el-select__popper.el-popper,
+.el-picker__popper.el-popper,
+.el-dropdown__popper.el-popper {
+  border-radius: var(--ui-radius-md);
+  border: 1px solid var(--ui-border);
+  background: var(--ui-overlay);
+  box-shadow: var(--ui-shadow-md);
+  color: var(--ui-text);
+  backdrop-filter: blur(16px);
+}
+
+.el-popper.is-light .el-popper__arrow::before,
+.el-popover.el-popper .el-popper__arrow::before,
+.el-dropdown__popper.el-popper .el-popper__arrow::before,
+.el-picker__popper.el-popper .el-popper__arrow::before {
+  border: 1px solid var(--ui-border);
+  background: var(--ui-overlay);
+}
+
+.el-popper.is-dark,
+.el-popper.is-dark .el-popper__arrow::before {
+  background: var(--ui-tooltip-bg);
+  color: #f8fafc;
+  border-color: transparent;
+}
+
+.el-select-dropdown__item,
+.el-dropdown-menu__item {
+  margin: 4px 8px;
+  border-radius: 10px;
+  color: var(--ui-text-muted);
+}
+
+.el-select-dropdown__item.is-hovering,
+.el-select-dropdown__item.hover,
+.el-select-dropdown__item:hover,
+.el-dropdown-menu__item:not(.is-disabled):hover {
+  background: color-mix(in srgb, var(--ui-primary) 10%, transparent);
+  color: var(--ui-text);
+}
+
+.el-select-dropdown__item.is-selected {
+  color: var(--ui-primary-strong);
+  font-weight: 700;
+}
+
+.el-popper.skill-tags-popper {
+  max-width: none;
+}
+
+.el-popper.skill-tags-popper .el-select-dropdown__wrap {
+  max-height: 400px;
+}
+
+.el-popper.skill-tags-popper .el-select-dropdown__list {
+  padding: 0;
+}

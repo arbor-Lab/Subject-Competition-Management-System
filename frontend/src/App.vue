@@ -27,11 +27,15 @@ import {
   Setting,
   Delete as DeleteIcon,
   Sunny,
-  Moon
+  Moon,
+  Close,
+  MoreFilled,
+  Plus
 } from '@element-plus/icons-vue'
 import { getNotifications, markAsRead, markAllAsRead, deleteNotification, deleteNotifications, type Notification } from '@/api/notification'
 import { getChatUnreadCount } from '@/api/chat'
-import { ElMessage } from 'element-plus'
+import { ElDrawer, ElMessage } from 'element-plus'
+import 'element-plus/es/components/drawer/style/css'
 import { getRoleColorClass, getAvatarUrl, getUserDisplayName } from '@/utils/user'
 import AiAssistantPanel from '@/components/AiAssistantPanel.vue'
 import { usePageHeader } from '@/composables/usePageHeader'
@@ -219,6 +223,63 @@ const filteredNavItems = computed(() => {
     return authStore.user?.roles?.some((role: string) => item.roles.includes(role))
   })
 })
+
+// Global header search
+const globalSearchQuery = ref('')
+
+watch(
+  () => [route.path, route.query.q],
+  ([path, q]) => {
+    if (path === '/') {
+      globalSearchQuery.value = typeof q === 'string' ? q : ''
+    }
+  },
+  { immediate: true }
+)
+
+const handleGlobalSearch = () => {
+  const trimmed = globalSearchQuery.value.trim()
+  router.push({
+    path: '/',
+    query: trimmed ? { q: trimmed } : {}
+  })
+}
+
+const clearGlobalSearch = () => {
+  globalSearchQuery.value = ''
+  if (route.path === '/' && route.query.q) {
+    router.push({ path: '/', query: {} })
+  }
+}
+
+// Mobile bottom navigation + full role drawer
+const mobileDrawerVisible = ref(false)
+
+const hasOverflowNav = computed(() => filteredNavItems.value.length > 5)
+
+const mobileBottomNavItems = computed(() =>
+  hasOverflowNav.value ? filteredNavItems.value.slice(0, 4) : filteredNavItems.value
+)
+
+const isDrawerRouteActive = computed(() => {
+  if (!hasOverflowNav.value) return false
+  const visiblePaths = new Set(mobileBottomNavItems.value.map(item => item.path))
+  return filteredNavItems.value.some(item => !visiblePaths.has(item.path) && item.path === route.path)
+})
+
+const navigateFromMobileDrawer = (path: string) => {
+  mobileDrawerVisible.value = false
+  if (route.path !== path) {
+    router.push(path)
+  }
+}
+
+watch(
+  () => route.fullPath,
+  () => {
+    mobileDrawerVisible.value = false
+  }
+)
 
 const hasProfileAccess = computed(() => {
     const roles = authStore.user?.roles || []
@@ -517,12 +578,31 @@ onErrorCaptured((err, instance, info) => {
                 <div id="page-shell-header-actions" class="flex flex-wrap items-center justify-end gap-3"></div>
                 <!-- Search Bar -->
                 <div class="hidden md:flex items-center bg-white dark:bg-neutral-800 rounded-full px-4 py-2 w-72 shadow-subtle border border-neutral-100 dark:border-neutral-700 focus-within:border-primary-400 focus-within:ring-2 focus-within:ring-primary-100 dark:focus-within:ring-primary-900 transition-all duration-300">
-                    <el-icon class="text-neutral-400 mr-2" :size="18"><Search /></el-icon>
+                    <button
+                        type="button"
+                        @click="handleGlobalSearch"
+                        class="text-neutral-400 hover:text-primary-600 dark:hover:text-primary-400 mr-2 flex items-center transition-colors"
+                        :aria-label="t('common.search')"
+                    >
+                        <el-icon :size="18"><Search /></el-icon>
+                    </button>
                     <input 
+                        v-model="globalSearchQuery"
                         type="text" 
-                        :placeholder="t('common.search')" 
-                        class="bg-transparent border-none outline-none text-sm w-full text-neutral-700 dark:text-neutral-200 placeholder-neutral-400 dark:placeholder-neutral-500"
+                        :placeholder="t('common.searchCompetitions')" 
+                        :aria-label="t('common.search')"
+                        class="bg-transparent border-none outline-none focus:outline-none text-sm w-full text-neutral-700 dark:text-neutral-200 placeholder-neutral-400 dark:placeholder-neutral-500"
+                        @keyup.enter="handleGlobalSearch"
                     />
+                    <button
+                        v-if="globalSearchQuery"
+                        type="button"
+                        @click="clearGlobalSearch"
+                        class="ml-1.5 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200 flex items-center transition-colors"
+                        :aria-label="t('common.clear')"
+                    >
+                        <el-icon :size="15"><Close /></el-icon>
+                    </button>
                 </div>
                 
                 <!-- Action Icons Group -->
@@ -563,26 +643,26 @@ onErrorCaptured((err, instance, info) => {
                         </div>
 
                         <div class="overflow-y-auto flex-1">
-                            <div v-if="filteredNotifications.length === 0" class="text-center text-neutral-400 py-8 text-sm">
+                            <div v-if="filteredNotifications.length === 0" class="text-center text-neutral-400 dark:text-neutral-400 py-8 text-sm">
                                 {{ t('common.allCaughtUp') }}
                             </div>
                             <div 
                                 v-for="item in filteredNotifications" 
                                 :key="item.id" 
-                                class="group px-4 py-3 border-b border-neutral-50 hover:bg-neutral-50 cursor-pointer transition-colors relative"
-                                :class="{ 'bg-primary-50': !item.read }"
+                                class="group px-4 py-3 border-b border-neutral-100 dark:border-neutral-700/60 hover:bg-neutral-50 dark:hover:bg-neutral-700/50 cursor-pointer transition-colors relative"
+                                :class="{ 'bg-primary-50 dark:bg-primary-500/15': !item.read }"
                                 @click="handleNotificationClick(item)"
                             >
                                 <div class="flex justify-between items-start gap-2 pr-6">
-                                    <span class="text-sm font-medium text-neutral-800 leading-tight">{{ item.title }}</span>
-                                    <span class="text-xs text-neutral-400 whitespace-nowrap">{{ new Date(item.createTime).toLocaleDateString() }}</span>
+                                    <span class="text-sm font-medium text-neutral-800 dark:text-neutral-100 leading-tight">{{ item.title }}</span>
+                                    <span class="text-xs text-neutral-400 dark:text-neutral-400 whitespace-nowrap">{{ new Date(item.createTime).toLocaleDateString() }}</span>
                                 </div>
-                                <p class="text-xs text-neutral-600 mt-1 line-clamp-2">{{ item.content }}</p>
+                                <p class="text-xs text-neutral-600 dark:text-neutral-300 mt-1 line-clamp-2">{{ item.content }}</p>
                                 
                                 <!-- Delete Button (Visible on Hover) -->
                                 <button 
                                     @click="(e) => handleDeleteNotification(item, e)"
-                                    class="absolute right-2 top-3 p-1 text-neutral-400 hover:text-red-500 hover:bg-red-50 rounded opacity-0 group-hover:opacity-100 transition-all"
+                                    class="absolute right-2 top-3 p-1 text-neutral-400 hover:text-red-500 hover:bg-red-50 dark:hover:text-red-400 dark:hover:bg-red-950/40 rounded opacity-0 group-hover:opacity-100 transition-all"
                                     :title="t('common.delete')"
                                 >
                                     <el-icon><DeleteIcon /></el-icon>
@@ -645,12 +725,12 @@ onErrorCaptured((err, instance, info) => {
     </div>
 
     <!-- Mobile Bottom Navigation -->
-    <nav class="md:hidden fixed bottom-0 left-0 w-full bg-white dark:bg-neutral-800 border-t border-neutral-200 dark:border-neutral-700 z-50 flex justify-around items-center h-16 pb-[env(safe-area-inset-bottom)]">
+    <nav class="md:hidden fixed bottom-0 left-0 w-full bg-white/95 dark:bg-neutral-900/95 backdrop-blur-md border-t border-neutral-200 dark:border-neutral-700 z-50 flex justify-around items-center h-16 pb-[env(safe-area-inset-bottom)]">
         <router-link 
-            v-for="item in filteredNavItems.slice(0, 5)" 
+            v-for="item in mobileBottomNavItems" 
             :key="item.path" 
             :to="item.path"
-            class="flex flex-col items-center justify-center w-full h-full space-y-1"
+            class="flex flex-col items-center justify-center w-full h-full space-y-1 px-1"
             :class="route.path === item.path ? 'text-primary-600 dark:text-primary-400' : 'text-neutral-500 dark:text-neutral-400'"
         >
             <el-badge
@@ -660,9 +740,102 @@ onErrorCaptured((err, instance, info) => {
             >
                 <el-icon :size="22"><component :is="item.icon" /></el-icon>
             </el-badge>
-            <span class="text-[10px] font-medium">{{ item.name }}</span>
+            <span class="text-[10px] font-medium truncate max-w-full">{{ item.name }}</span>
         </router-link>
+
+        <button
+            v-if="hasOverflowNav"
+            type="button"
+            @click="mobileDrawerVisible = true"
+            class="flex flex-col items-center justify-center w-full h-full space-y-1 px-1"
+            :class="mobileDrawerVisible || isDrawerRouteActive ? 'text-primary-600 dark:text-primary-400' : 'text-neutral-500 dark:text-neutral-400'"
+            :aria-label="t('nav.more')"
+        >
+            <el-icon :size="22"><MoreFilled /></el-icon>
+            <span class="text-[10px] font-medium truncate max-w-full">{{ t('nav.more') }}</span>
+        </button>
     </nav>
+
+    <!-- Mobile Complete Role Navigation Drawer -->
+    <el-drawer
+        v-model="mobileDrawerVisible"
+        direction="btt"
+        size="75%"
+        :title="t('nav.menu')"
+        :append-to-body="true"
+        class="mobile-nav-drawer"
+    >
+        <div class="flex flex-col gap-5 pb-4">
+            <div class="grid grid-cols-2 gap-2.5">
+                <button
+                    v-for="item in filteredNavItems"
+                    :key="'drawer-' + item.path"
+                    type="button"
+                    @click="navigateFromMobileDrawer(item.path)"
+                    class="relative flex items-center gap-3 px-3.5 py-3 rounded-xl border text-left transition-colors"
+                    :class="route.path === item.path
+                        ? 'border-primary-500/40 bg-primary-50 dark:bg-primary-500/15 text-primary-600 dark:text-primary-300 font-semibold'
+                        : 'border-neutral-200/80 dark:border-neutral-700/80 bg-neutral-50/70 dark:bg-neutral-800/70 text-neutral-700 dark:text-neutral-200 hover:border-primary-400/50'"
+                >
+                    <el-badge
+                        :value="item.path === '/chat' && chatUnreadCount > 0 ? chatUnreadCount : ''"
+                        :max="99"
+                        :is-dot="item.path === '/team/manage' && teamApplicationUnreadCount > 0"
+                    >
+                        <el-icon :size="20"><component :is="item.icon" /></el-icon>
+                    </el-badge>
+                    <span class="text-sm truncate">{{ item.name }}</span>
+                </button>
+            </div>
+
+            <div class="pt-4 border-t border-neutral-200 dark:border-neutral-700/80 flex flex-col gap-3">
+                <div class="text-xs font-semibold text-neutral-500 dark:text-neutral-400">
+                    {{ t('nav.quickActions') }}
+                </div>
+
+                <button
+                    v-if="canCreateCompetition"
+                    type="button"
+                    @click="navigateFromMobileDrawer('/competition/create')"
+                    class="app-create-button flex items-center justify-center gap-2 text-white px-4 py-2.5 rounded-xl font-medium text-sm"
+                >
+                    <el-icon :size="16"><Plus /></el-icon>
+                    <span>{{ t('competition.createTitle') }}</span>
+                </button>
+
+                <div class="grid grid-cols-3 gap-2">
+                    <button
+                        type="button"
+                        @click="toggleTheme"
+                        class="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 text-xs font-medium"
+                    >
+                        <el-icon :size="16">
+                            <Moon v-if="!isDarkMode" />
+                            <Sunny v-else />
+                        </el-icon>
+                        <span>{{ isDarkMode ? t('common.lightMode') : t('common.darkMode') }}</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        @click="toggleLanguage"
+                        class="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 text-xs font-medium"
+                    >
+                        <span>{{ locale === 'zh' ? 'English' : '中文' }}</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        @click="navigateFromMobileDrawer('/settings')"
+                        class="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 text-xs font-medium"
+                    >
+                        <el-icon :size="16"><Setting /></el-icon>
+                        <span>{{ t('settings.title') }}</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </el-drawer>
 
     <AiAssistantPanel v-if="showAiAssistantPanel" />
   </div>
@@ -679,16 +852,16 @@ onErrorCaptured((err, instance, info) => {
   overflow: hidden;
   padding: 32px 20px;
   background:
-    radial-gradient(circle at top left, color-mix(in srgb, var(--ui-primary) 14%, white) 0%, transparent 32%),
-    radial-gradient(circle at 85% 18%, rgba(var(--ui-primary-rgb), 0.12) 0%, transparent 26%),
+    radial-gradient(circle at top left, color-mix(in srgb, var(--ui-primary) 14%, var(--ui-mix-base)) 0%, transparent 32%),
+    radial-gradient(circle at 85% 18%, rgb(var(--ui-primary-rgb) / 0.12) 0%, transparent 26%),
     linear-gradient(180deg, #f8fbff 0%, #eef5fb 54%, #e9f1f8 100%);
 }
 
 .dark .login-shell {
   background:
-    radial-gradient(circle at top left, rgba(var(--ui-primary-rgb), 0.16) 0%, transparent 32%),
-    radial-gradient(circle at 85% 18%, rgba(var(--ui-primary-rgb), 0.14) 0%, transparent 26%),
-    linear-gradient(180deg, #0f172a 0%, #111827 52%, #172033 100%);
+    radial-gradient(circle at top left, rgb(var(--ui-primary-rgb) / 0.16) 0%, transparent 32%),
+    radial-gradient(circle at 85% 18%, rgb(var(--ui-primary-rgb) / 0.14) 0%, transparent 26%),
+    linear-gradient(180deg, #0b1120 0%, #0f172a 52%, #172033 100%);
 }
 
 .login-shell__backdrop {
@@ -722,7 +895,7 @@ onErrorCaptured((err, instance, info) => {
   height: 360px;
   top: -96px;
   left: -64px;
-  background: color-mix(in srgb, var(--ui-primary) 16%, white);
+  background: color-mix(in srgb, var(--ui-primary) 16%, var(--ui-mix-base));
   animation: login-float-a 18s ease-in-out infinite;
 }
 
@@ -731,7 +904,7 @@ onErrorCaptured((err, instance, info) => {
   height: 300px;
   right: -56px;
   bottom: 10%;
-  background: color-mix(in srgb, var(--ui-primary-soft) 72%, white);
+  background: color-mix(in srgb, var(--ui-primary-soft) 72%, var(--ui-mix-base));
   animation: login-float-b 22s ease-in-out infinite;
 }
 
@@ -740,7 +913,7 @@ onErrorCaptured((err, instance, info) => {
   height: 180px;
   top: 14%;
   right: 14%;
-  background: rgba(var(--ui-primary-rgb), 0.12);
+  background: rgb(var(--ui-primary-rgb) / 0.12);
   animation: login-float-c 16s ease-in-out infinite;
 }
 
@@ -787,8 +960,8 @@ onErrorCaptured((err, instance, info) => {
   inset: -10px -18px;
   border-radius: 28px;
   background:
-    linear-gradient(120deg, color-mix(in srgb, var(--ui-primary) 10%, white) 0%, transparent 58%),
-    radial-gradient(circle at left center, rgba(var(--ui-primary-rgb), 0.12) 0%, transparent 60%);
+    linear-gradient(120deg, rgb(var(--ui-primary-rgb) / 0.1) 0%, transparent 58%),
+    radial-gradient(circle at left center, rgb(var(--ui-primary-rgb) / 0.12) 0%, transparent 60%);
   pointer-events: none;
 }
 
@@ -815,15 +988,15 @@ onErrorCaptured((err, instance, info) => {
 
 .app-create-button {
   background:
-    linear-gradient(135deg, var(--ui-primary) 0%, color-mix(in srgb, var(--ui-primary) 72%, white) 100%);
+    linear-gradient(135deg, var(--ui-accent-base, var(--ui-primary)) 0%, rgb(var(--ui-primary-500-rgb)) 100%);
   box-shadow:
-    0 12px 24px rgba(var(--ui-primary-rgb), 0.24),
+    0 12px 24px rgb(var(--ui-primary-rgb) / 0.24),
     inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
 .app-create-button:hover {
   box-shadow:
-    0 16px 30px rgba(var(--ui-primary-rgb), 0.3),
+    0 16px 30px rgb(var(--ui-primary-rgb) / 0.3),
     inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
