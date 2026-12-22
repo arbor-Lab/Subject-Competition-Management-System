@@ -571,27 +571,27 @@ watch(() => route.query.teamId, async (newId) => {
 }
 
 :deep(.team-member-action--primary) {
-  background: color-mix(in srgb, var(--ui-primary) 10%, white);
-  border: 1px solid color-mix(in srgb, var(--ui-primary) 30%, white);
-  color: color-mix(in srgb, var(--ui-primary) 82%, black);
+  background: color-mix(in srgb, var(--ui-primary) 12%, var(--ui-mix-base));
+  border: 1px solid color-mix(in srgb, var(--ui-primary) 28%, var(--ui-border));
+  color: var(--ui-primary-strong);
 }
 
 :deep(.team-member-action--primary:hover) {
-  background: color-mix(in srgb, var(--ui-primary) 16%, white);
-  border-color: color-mix(in srgb, var(--ui-primary) 44%, white);
-  color: color-mix(in srgb, var(--ui-primary) 88%, black);
+  background: color-mix(in srgb, var(--ui-primary) 18%, var(--ui-mix-base));
+  border-color: color-mix(in srgb, var(--ui-primary) 42%, var(--ui-border));
+  color: var(--ui-primary-strong);
 }
 
 :deep(.team-member-action--secondary) {
-  background: rgba(255, 255, 255, 0.92);
-  border: 1px solid color-mix(in srgb, var(--ui-border-strong) 76%, white);
+  background: var(--ui-surface-strong);
+  border: 1px solid var(--ui-border-strong);
   color: var(--ui-text-muted);
 }
 
 :deep(.team-member-action--secondary:hover) {
-  background: color-mix(in srgb, var(--ui-primary) 8%, white);
-  border-color: color-mix(in srgb, var(--ui-primary) 30%, white);
-  color: color-mix(in srgb, var(--ui-primary) 82%, black);
+  background: color-mix(in srgb, var(--ui-primary) 10%, var(--ui-mix-base));
+  border-color: color-mix(in srgb, var(--ui-primary) 30%, var(--ui-border));
+  color: var(--ui-primary-strong);
 }
 </style>
 
@@ -702,7 +702,7 @@ watch(() => route.query.teamId, async (newId) => {
                                 :key="member.uid"
                                 :size="32" 
                                 :src="getAvatarUrl(member.avatar)" 
-                                class="border-2 border-white ring-1 ring-[var(--ui-border)] cursor-pointer hover:z-10 transition-all"
+                                class="border-2 border-white dark:border-neutral-800 ring-1 ring-[var(--ui-border)] cursor-pointer hover:z-10 transition-all"
                                 :class="getRoleColorClass(member.roles)"
                                 :title="getUserDisplayName(member)"
                                 @click="openCard(member.uid)"
@@ -780,7 +780,7 @@ watch(() => route.query.teamId, async (newId) => {
                     </div>
                     
                     <!-- Recruitment Banner -->
-                    <div v-if="team.isRecruiting" class="mt-3 bg-green-50 rounded px-2 py-1 text-xs text-green-700 flex items-center justify-between">
+                    <div v-if="team.isRecruiting" class="mt-3 bg-green-50 dark:bg-emerald-950/40 rounded px-2 py-1 text-xs text-green-700 dark:text-emerald-300 flex items-center justify-between">
                          <span class="flex items-center gap-1.5">
                              <span class="relative flex h-2 w-2">
                                 <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
@@ -809,19 +809,19 @@ watch(() => route.query.teamId, async (newId) => {
             <el-tabs v-model="activeTab" class="ui-tabs">
                 <el-tab-pane :label="t('team.members')" name="members">
                     <div class="space-y-4">
-                        <div v-for="member in currentTeam?.members" :key="member.uid" class="flex justify-between items-center p-3 bg-[var(--ui-surface-soft)] border border-[var(--ui-border)] rounded-xl">
-                            <div class="flex items-center gap-3">
-                                <el-avatar :size="40" :src="getAvatarUrl(member.avatar)" :class="getRoleColorClass(member.roles)" />
-                                <div>
-                                    <div class="font-medium flex items-center gap-2">
-                                        {{ getUserDisplayName(member) }}
+                        <div v-for="member in currentTeam?.members" :key="member.uid" class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 p-3 bg-[var(--ui-surface-soft)] border border-[var(--ui-border)] rounded-xl">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <el-avatar :size="40" :src="getAvatarUrl(member.avatar)" :class="getRoleColorClass(member.roles)" class="shrink-0" />
+                                <div class="min-w-0">
+                                    <div class="font-medium text-[var(--ui-text)] flex flex-wrap items-center gap-2">
+                                        <span class="truncate">{{ getUserDisplayName(member) }}</span>
                                         <el-tag v-if="member.role === 'CAPTAIN'" size="small" type="warning">{{ t('team.captain') }}</el-tag>
                                         <el-tag v-if="member.role === 'ADVISOR'" size="small" type="success">{{ t('team.advisor') }}</el-tag>
                                     </div>
-                                    <div class="text-xs text-neutral-500">{{ member.email }}</div>
+                                    <div class="text-xs text-[var(--ui-text-soft)] truncate">{{ member.email }}</div>
                                 </div>
                             </div>
-                            <div class="flex items-center gap-2" v-if="isTeamManageable(currentTeam)">
+                            <div class="flex items-center gap-2 flex-wrap sm:shrink-0" v-if="isTeamManageable(currentTeam)">
                                 <!-- Only Captain can kick/transfer -->
                                 <template v-if="isCaptain(currentTeam) && member.uid !== authStore.user?.uid">
                                     <el-button 
@@ -873,30 +873,30 @@ watch(() => route.query.teamId, async (newId) => {
                         <div 
                             v-for="app in applications" 
                             :key="app.id" 
-                            class="p-4 border border-[var(--ui-border)] rounded-xl flex justify-between items-center bg-[var(--ui-surface-soft)] hover:bg-[var(--ui-surface-strong)] hover:shadow-md transition-all duration-300"
+                            class="p-4 border border-[var(--ui-border)] rounded-xl flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 bg-[var(--ui-surface-soft)] hover:bg-[var(--ui-surface-strong)] hover:shadow-md transition-all duration-300"
                         >
                             <div class="flex items-center gap-3 flex-1 min-w-0">
                                 <el-avatar 
                                     :size="44" 
                                     :src="getAvatarUrl(app.avatar)"
-                                    class="cursor-pointer ring-2 ring-white"
+                                    class="cursor-pointer ring-2 ring-white dark:ring-neutral-800 shrink-0"
                                     @click="openCard(app.userUid)"
                                 />
                                 <div class="flex-1 min-w-0">
-                                    <div class="flex items-center gap-2 mb-0.5">
-                                        <span class="font-bold text-neutral-800 truncate cursor-pointer hover:text-primary-600" @click="openCard(app.userUid)">
+                                    <div class="flex flex-wrap items-center gap-2 mb-0.5">
+                                        <span class="font-bold text-[var(--ui-text)] truncate cursor-pointer hover:text-primary-600 dark:hover:text-primary-400" @click="openCard(app.userUid)">
                                             {{ getUserDisplayName(app) }}
                                         </span>
-                                        <div class="flex gap-1">
+                                        <div class="flex flex-wrap gap-1">
                                             <el-tag v-for="role in app.roles" :key="role" size="small" class="!scale-90" :class="getRoleColorClass([role])">
                                                 {{ t('role.' + role.replace('ROLE_', '').toLowerCase()) }}
                                             </el-tag>
                                         </div>
                                     </div>
-                                    <div class="text-xs text-neutral-500 line-clamp-1" :title="app.message">
+                                    <div class="text-xs text-[var(--ui-text-soft)] line-clamp-1" :title="app.message">
                                         {{ app.message || t('team.noMessage') }}
                                     </div>
-                                    <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-neutral-400">
+                                    <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-[var(--ui-text-faint)]">
                                         <span>
                                             {{ t('team.identity') }}: {{ formatApplicationRoles(app.roles) }}
                                         </span>
@@ -906,7 +906,7 @@ watch(() => route.query.teamId, async (newId) => {
                                     </div>
                                 </div>
                             </div>
-                            <div class="flex items-center gap-2 ml-4">
+                            <div class="flex items-center gap-2 sm:ml-4 shrink-0">
                                 <template v-if="app.status === 'PENDING'">
                                     <el-button size="small" type="success" @click="handleApp(app.id, true)">{{ t('team.accept') }}</el-button>
                                     <el-button size="small" type="danger" plain @click="handleApp(app.id, false)">{{ t('team.reject') }}</el-button>
@@ -922,9 +922,9 @@ watch(() => route.query.teamId, async (newId) => {
                 <!-- Evaluation/Endorsement Tab -->
                 <el-tab-pane :label="t('team.evaluation')" name="evaluation" v-if="currentTeam?.status === 'ENDED' || currentTeam?.award">
                     <div class="space-y-6 py-2">
-                        <div class="bg-primary-50 p-4 rounded-lg border border-primary-100 flex items-start gap-3">
-                            <el-icon class="text-primary-600 mt-0.5"><InfoFilled /></el-icon>
-                            <div class="text-xs text-primary-700 leading-relaxed">
+                        <div class="bg-primary-50 dark:bg-primary-900/30 p-4 rounded-lg border border-primary-100 dark:border-primary-800/60 flex items-start gap-3">
+                            <el-icon class="text-primary-600 dark:text-primary-400 mt-0.5"><InfoFilled /></el-icon>
+                            <div class="text-xs text-primary-700 dark:text-primary-200 leading-relaxed">
                                 <p class="font-bold mb-1">{{ t('team.endorsementTitle') }}</p>
                                 <p>{{ t('team.endorsementDesc') }}</p>
                             </div>
@@ -934,7 +934,7 @@ watch(() => route.query.teamId, async (newId) => {
                             <div class="flex items-center gap-3 mb-4">
                                 <el-avatar :size="40" :src="getAvatarUrl(member.avatar)" :class="getRoleColorClass(member.roles)" />
                                 <div>
-                                    <div class="font-bold text-neutral-800">{{ getUserDisplayName(member) }}</div>
+                                    <div class="font-bold text-[var(--ui-text)]">{{ getUserDisplayName(member) }}</div>
                                     <div class="text-[10px] text-[var(--ui-text-soft)]">{{ member.email }}</div>
                                 </div>
                             </div>
@@ -980,8 +980,8 @@ watch(() => route.query.teamId, async (newId) => {
                                 <el-avatar :size="32" :src="getAvatarUrl(user.avatar)" />
                             </div>
                             <div class="flex-1 min-w-0">
-                                <p class="text-sm font-bold text-neutral-800 truncate">{{ getUserDisplayName(user) }}</p>
-                                <p class="text-[10px] text-neutral-400">UID: {{ getUserDisplayUid(user) }}</p>
+                                <p class="text-sm font-bold text-[var(--ui-text)] truncate">{{ getUserDisplayName(user) }}</p>
+                                <p class="text-[10px] text-[var(--ui-text-faint)]">UID: {{ getUserDisplayUid(user) }}</p>
                             </div>
                             <el-button 
                                 v-if="!isMember(user.uid)" 
@@ -1008,10 +1008,10 @@ watch(() => route.query.teamId, async (newId) => {
                                 <el-avatar :size="40" :src="getAvatarUrl(advisor.user?.avatar)" />
                                 <div class="min-w-0 flex-1">
                                     <div class="flex items-center gap-2">
-                                        <span class="text-sm font-bold truncate">{{ advisor.realName || advisor.user?.nickname || advisor.userId }}</span>
-                                        <span class="text-[10px] text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded-full font-semibold shrink-0">{{ t('team.advisor') }}</span>
+                                        <span class="text-sm font-bold text-[var(--ui-text)] truncate">{{ advisor.realName || advisor.user?.nickname || advisor.userId }}</span>
+                                        <span class="text-[10px] text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded-full font-semibold shrink-0">{{ t('team.advisor') }}</span>
                                     </div>
-                                    <div class="text-xs text-neutral-500 mt-0.5">
+                                    <div class="text-xs text-[var(--ui-text-soft)] mt-0.5">
                                         {{ advisor.department?.name || '' }}
                                         <template v-if="advisor.major"> · {{ advisor.major }}</template>
                                     </div>
@@ -1048,8 +1048,8 @@ watch(() => route.query.teamId, async (newId) => {
                             <div class="flex items-center gap-3">
                                 <el-avatar :size="32" :src="getAvatarUrl(friend.avatar)" />
                                 <div class="flex-1 min-w-0">
-                                    <p class="text-sm font-bold text-neutral-800 truncate">{{ getUserDisplayName(friend) }}</p>
-                                    <p class="text-[10px] text-neutral-400">UID: {{ getUserDisplayUid(friend) }}</p>
+                                    <p class="text-sm font-bold text-[var(--ui-text)] truncate">{{ getUserDisplayName(friend) }}</p>
+                                    <p class="text-[10px] text-[var(--ui-text-faint)]">UID: {{ getUserDisplayUid(friend) }}</p>
                                 </div>
                             </div>
                             <el-button 

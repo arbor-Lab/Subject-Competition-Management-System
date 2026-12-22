@@ -260,7 +260,7 @@ onMounted(() => {
     >
         <template #eyebrow>{{ t('nav.recruitments') }}</template>
         <div class="mb-8 flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-            <div class="grid w-full max-w-[360px] grid-cols-2 gap-3">
+            <div class="grid w-full max-w-[360px] grid-cols-1 sm:grid-cols-2 gap-3">
                 <el-select 
                     v-model="selectedCompetitionId" 
                     :placeholder="t('competition.filterBy')" 
@@ -320,17 +320,17 @@ onMounted(() => {
                 <div class="p-5 flex-1 flex flex-col">
                     <!-- Header -->
                     <div class="flex justify-between items-start mb-4">
-                        <div class="flex-1 mr-2">
-                            <h3 class="text-lg font-bold text-neutral-800 truncate leading-tight" :title="item.teamName">{{ item.teamName }}</h3>
+                        <div class="flex-1 mr-2 min-w-0">
+                            <h3 class="text-lg font-bold text-[var(--ui-text)] truncate leading-tight" :title="item.teamName">{{ item.teamName }}</h3>
                             <div class="flex items-center gap-2 mt-1">
                                 <el-avatar 
                                     :size="24" 
                                     :src="getAvatarUrl(item.captainUid === authStore.user?.uid ? authStore.user?.avatar : item.captainAvatar)"
-                                    class="!text-[10px] border border-neutral-200"
+                                    class="!text-[10px] border border-[var(--ui-border)]"
                                     :class="item.captainUid === authStore.user?.uid ? getRoleColorClass(authStore.user?.roles || []) : getRoleColorClass(item.captainRoles || [])"
                                 />
                                 <span 
-                                    class="text-xs text-neutral-500 hover:text-primary-600 cursor-pointer transition-colors font-medium"
+                                    class="text-xs text-[var(--ui-text-soft)] hover:text-primary-600 dark:hover:text-primary-400 cursor-pointer transition-colors font-medium"
                                     @click="item.captainUid && openCard(item.captainUid)"
                                 >
                                     {{ item.captainName }}
@@ -506,6 +506,7 @@ onMounted(() => {
         <el-dialog v-model="myRecruitmentsDialogVisible" :title="t('recruitment.myRecruitments')" width="900px">
             <div class="ui-panel">
                 <div class="ui-panel__body !p-0">
+            <div class="ui-table-scroll">
             <el-table :data="myRecruitments" v-loading="myRecruitmentsLoading" @expand-change="(row: any) => fetchRecommendations(row.id)">
                 <template #empty>
                     <div class="py-10">
@@ -589,7 +590,7 @@ onMounted(() => {
                                                 v-for="(reason, index) in rec.matchReasons" 
                                                 :key="index"
                                                 class="text-[10px] px-1.5 py-0.5 rounded border"
-                                                :class="reason.startsWith('✨') ? 'bg-orange-50 text-orange-600 border-orange-200 font-bold' : 'bg-[var(--ui-surface-soft)] text-[var(--ui-text-soft)] border-[var(--ui-border)]'"
+                                                :class="reason.startsWith('✨') ? 'bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950/40 dark:text-orange-300 dark:border-orange-800/60 font-bold' : 'bg-[var(--ui-surface-soft)] text-[var(--ui-text-soft)] border-[var(--ui-border)]'"
                                             >
                                                 {{ reason }}
                                             </div>
@@ -622,6 +623,7 @@ onMounted(() => {
                     </template>
                 </el-table-column>
             </el-table>
+            </div>
                 </div>
             </div>
         </el-dialog>
@@ -636,7 +638,7 @@ onMounted(() => {
 
 <style scoped>
 .recruitment-recommend-panel {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--ui-primary) 4%, white), var(--ui-surface-soft));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ui-primary) 6%, var(--ui-mix-base)), var(--ui-surface-soft));
   border: 1px solid var(--ui-border);
   border-radius: var(--radius-primary, 1rem);
 }
@@ -698,26 +700,27 @@ onMounted(() => {
 .recruitment-rec-card__score {
   font-size: 0.75rem;
   font-weight: 700;
-  color: #c2410c;
-  background: #fff7ed;
+  color: var(--badge-warning-text);
+  background: var(--badge-warning-bg);
   padding: 0.25rem 0.625rem;
   border-radius: 999px;
-  border: 1px solid #fed7aa;
+  border: 1px solid var(--badge-warning-border);
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 :deep(.recruitment-rec-card__invite.el-button) {
   border-radius: 999px;
   padding-inline: 0.8rem;
-  border-color: color-mix(in srgb, var(--ui-primary) 20%, white);
-  background: color-mix(in srgb, var(--ui-primary) 10%, white);
-  color: color-mix(in srgb, var(--ui-primary) 82%, black);
+  border-color: color-mix(in srgb, var(--ui-primary) 26%, var(--ui-border));
+  background: color-mix(in srgb, var(--ui-primary) 12%, var(--ui-mix-base));
+  color: var(--ui-primary-strong);
 }
 
 :deep(.recruitment-rec-card__invite.el-button:hover) {
-  border-color: color-mix(in srgb, var(--ui-primary) 34%, white);
-  background: color-mix(in srgb, var(--ui-primary) 16%, white);
-  color: color-mix(in srgb, var(--ui-primary) 88%, black);
+  border-color: color-mix(in srgb, var(--ui-primary) 42%, var(--ui-border));
+  background: color-mix(in srgb, var(--ui-primary) 18%, var(--ui-mix-base));
+  color: var(--ui-primary-strong);
 }
 
 :deep(.recruitment-stop-button.el-button) {

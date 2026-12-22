@@ -503,6 +503,7 @@ onMounted(() => {
         </template>
         <div class="ui-panel user-management-page__table-panel">
           <div class="ui-panel__body user-management-page__table-body">
+            <div class="ui-table-scroll">
             <el-table
               v-loading="loading"
               :data="users"
@@ -524,7 +525,7 @@ onMounted(() => {
                   <el-avatar
                     :size="44"
                     :src="getAvatarUrl(scope.row.avatar)"
-                    :class="[getRoleColorClass(scope.row.roles), 'shadow-sm border-2 border-white']"
+                    :class="[getRoleColorClass(scope.row.roles), 'shadow-sm border-2 border-white dark:border-neutral-800']"
                   />
                 </template>
               </el-table-column>
@@ -584,9 +585,9 @@ onMounted(() => {
                 </template>
               </el-table-column>
 
-              <el-table-column :label="t('admin.userManage.actions')" width="220" align="center">
+              <el-table-column :label="t('admin.userManage.actions')" min-width="230" width="230" align="center">
                 <template #default="scope">
-                  <div class="flex justify-center items-center gap-2">
+                  <div class="flex justify-center items-center gap-1.5 whitespace-nowrap">
                     <el-button
                       type="primary"
                       link
@@ -625,6 +626,7 @@ onMounted(() => {
                 </template>
               </el-table-column>
             </el-table>
+            </div>
 
             <div class="user-management-page__pagination">
               <span class="text-sm text-[var(--ui-text-soft)]">
@@ -854,7 +856,7 @@ onMounted(() => {
 .user-management-page__search-form {
   display: flex;
   gap: 16px;
-  align-items: end;
+  align-items: flex-end;
   flex-wrap: wrap;
 }
 
@@ -882,11 +884,6 @@ onMounted(() => {
 
 .user-management-page :deep(.page-section__header) {
   border-radius: 0;
-}
-
-.user-management-page__primary-button :deep(span),
-.user-management-page__primary-button :deep(i) {
-  color: #fff !important;
 }
 
 .user-management-page__table-panel {
@@ -940,9 +937,9 @@ onMounted(() => {
 }
 
 .user-table-header {
-  background-color: rgba(148, 163, 184, 0.08) !important;
-  color: var(--ui-text-muted) !important;
-  font-weight: 600 !important;
+  background-color: var(--el-table-header-bg-color);
+  color: var(--el-table-header-text-color);
+  font-weight: 600;
   height: 50px;
 }
 
@@ -992,10 +989,10 @@ onMounted(() => {
 }
 
 .user-dialog-form__roles :deep(.el-radio-button__original-radio:checked + .el-radio-button__inner) {
-  color: #fff !important;
-  background: var(--ui-primary) !important;
-  border-color: var(--ui-primary) !important;
-  box-shadow: none !important;
+  color: #ffffff;
+  background: var(--ui-accent-base, var(--ui-primary));
+  border-color: var(--ui-accent-base, var(--ui-primary));
+  box-shadow: none;
 }
 
 .user-dialog-section {
@@ -1050,24 +1047,6 @@ onMounted(() => {
   font-weight: 500;
 }
 
-.user-management-page :deep(.el-button--primary),
-.rounded-dialog :deep(.el-button--primary),
-.user-management-page :deep(.el-button--success),
-.rounded-dialog :deep(.el-button--success) {
-  color: #fff !important;
-}
-
-.user-management-page :deep(.el-button--primary span),
-.rounded-dialog :deep(.el-button--primary span),
-.user-management-page :deep(.el-button--primary i),
-.rounded-dialog :deep(.el-button--primary i),
-.user-management-page :deep(.el-button--success span),
-.rounded-dialog :deep(.el-button--success span),
-.user-management-page :deep(.el-button--success i),
-.rounded-dialog :deep(.el-button--success i) {
-  color: #fff !important;
-}
-
 .rounded-dialog :deep(.el-dialog) {
   border-radius: 16px;
   overflow: hidden;
@@ -1090,7 +1069,7 @@ onMounted(() => {
   border-color: var(--ui-border-strong);
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1024px) {
   .user-management-page :deep(.page-section__toolbar) {
     width: 100%;
     justify-content: flex-start;

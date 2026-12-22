@@ -265,11 +265,12 @@ onMounted(() => {
 
       <!-- Main Table -->
       <el-card shadow="never" class="!border-none !rounded-xl overflow-hidden">
+        <div class="ui-table-scroll">
         <el-table 
           :data="filteredWorks" 
           stripe 
           style="width: 100%"
-          :header-cell-style="{ background: '#f8fafc', color: '#64748b', fontWeight: 'bold' }"
+          :header-cell-style="{ background: 'var(--el-table-header-bg-color)', color: 'var(--el-table-header-text-color)', fontWeight: '600' }"
         >
           <el-table-column prop="title" :label="t('review.workTitle')" min-width="250">
             <template #default="{ row }">
@@ -301,7 +302,7 @@ onMounted(() => {
           <el-table-column prop="score" :label="t('review.score')" width="120" align="center">
               <template #default="{ row }">
                   <div class="flex flex-col items-center">
-                    <span v-if="row.score !== null" class="font-bold text-lg text-blue-600">{{ row.score }}</span>
+                    <span v-if="row.score !== null" class="font-bold text-lg text-blue-600 dark:text-blue-400 tabular-nums">{{ row.score }}</span>
                     <span v-else class="text-[var(--ui-text-soft)]/60">-</span>
                   </div>
               </template>
@@ -336,6 +337,7 @@ onMounted(() => {
             </template>
           </el-table-column>
         </el-table>
+        </div>
         <EmptyState
           v-if="!filteredWorks.length && !loading"
           :title="t('common.noData')"
@@ -405,7 +407,7 @@ onMounted(() => {
         </div>
 
         <!-- Right: Scoring Form (5 columns) -->
-        <div class="lg:col-span-5 border-l border-[var(--ui-border)] pl-8">
+        <div class="lg:col-span-5 border-t lg:border-t-0 lg:border-l border-[var(--ui-border)] pt-6 lg:pt-0 lg:pl-8">
           <el-form label-position="top" class="h-full flex flex-col">
               <div class="flex-1 overflow-y-auto pr-2 custom-scrollbar max-h-[60vh]">
                 <!-- Scoring Criteria -->
@@ -423,7 +425,7 @@ onMounted(() => {
                             <div class="flex flex-col">
                                 <div class="flex justify-between items-center w-full">
                                   <span class="font-bold text-[var(--ui-text-muted)]">{{ criterion.label }}</span>
-                                  <span v-if="criterion.weight" class="text-xs font-black text-primary-600 bg-primary-50 px-2 py-0.5 rounded-md">
+                                  <span v-if="criterion.weight" class="text-xs font-black text-primary-600 dark:text-primary-300 bg-primary-50 dark:bg-primary-900/40 px-2 py-0.5 rounded-md tabular-nums">
                                       {{ criterion.weight > 1 ? criterion.weight : (criterion.weight * 100) }}%
                                   </span>
                                 </div>
@@ -488,7 +490,7 @@ onMounted(() => {
                         <template #label>
                             <div class="flex justify-between items-center w-full">
                                 <span class="font-bold text-[var(--ui-text-muted)]">{{ param.name }}</span>
-                                <span class="text-xs font-black text-primary-600 bg-primary-50 px-2 py-0.5 rounded-md">
+                                <span class="text-xs font-black text-primary-600 dark:text-primary-300 bg-primary-50 dark:bg-primary-900/40 px-2 py-0.5 rounded-md tabular-nums">
                                   {{ param.weight > 1 ? param.weight : (param.weight * 100).toFixed(0) }}%
                                 </span>
                             </div>
@@ -530,7 +532,7 @@ onMounted(() => {
                         <div class="text-sm text-[var(--ui-text-muted)]">{{ t('review.submitConfirmTitle') }}</div>
                       </div>
                       <div class="text-right">
-                        <span class="text-4xl font-black text-blue-600 tracking-tighter">{{ totalScore }}</span>
+                        <span class="text-4xl font-black text-blue-600 dark:text-blue-400 tracking-tighter tabular-nums">{{ totalScore }}</span>
                         <span class="text-sm text-[var(--ui-text-soft)] ml-1">/ 100</span>
                       </div>
                   </div>
@@ -541,7 +543,7 @@ onMounted(() => {
                       type="primary" 
                       :loading="gradeLoading" 
                       @click="handleGrade"
-                      class="flex-[2] !h-12 !rounded-xl !text-base font-bold shadow-lg shadow-primary-100"
+                      class="flex-[2] !h-12 !rounded-xl !text-base font-bold shadow-lg shadow-primary-100 dark:shadow-none"
                     >
                       {{ t('common.submit') }}
                     </el-button>

@@ -37,17 +37,17 @@ const visibleSuggestions = computed(() => {
 
 const statusClass = computed(() => {
   if (statusMeta.value.tone === 'emerald') {
-    return 'border-emerald-200 bg-emerald-50/80 text-emerald-700'
+    return 'border-emerald-200 bg-emerald-50/80 text-emerald-700 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-300'
   }
   if (statusMeta.value.tone === 'amber') {
-    return 'border-amber-200 bg-amber-50/90 text-amber-700'
+    return 'border-amber-200 bg-amber-50/90 text-amber-700 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-300'
   }
-  return 'border-slate-200 bg-slate-100 text-slate-700'
+  return 'border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200'
 })
 
 const badgeClass = computed(() => {
   if (props.response.responseSource === 'LLM' && !props.response.degraded) {
-    return 'border-emerald-200 bg-emerald-50/80 text-emerald-700'
+    return 'border-emerald-200 bg-emerald-50/80 text-emerald-700 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-300'
   }
   return statusClass.value
 })
@@ -63,7 +63,7 @@ const openCandidate = (uid: string) => {
 
 <template>
   <div
-    class="w-full border border-[var(--ui-border)] bg-[color-mix(in_srgb,var(--ui-surface)_96%,white_4%)] backdrop-blur-sm"
+    class="w-full border border-[var(--ui-border)] bg-[var(--ui-surface-strong)]"
     :class="props.compact ? 'rounded-[20px] p-3 shadow-[0_10px_24px_rgba(15,23,42,0.06)]' : 'rounded-[24px] p-4 shadow-[0_14px_35px_rgba(15,23,42,0.08)]'"
   >
     <div class="flex flex-wrap items-center gap-2">
@@ -90,7 +90,7 @@ const openCandidate = (uid: string) => {
       <button
         v-for="option in response.teamOptions"
         :key="option.teamId"
-        class="w-full rounded-xl border border-[var(--ui-border)] bg-[var(--ui-surface-soft)] px-3 py-2.5 text-left text-sm transition hover:border-[var(--ui-primary)] hover:bg-[color-mix(in_srgb,var(--ui-primary)_6%,white)]"
+        class="w-full rounded-xl border border-[var(--ui-border)] bg-[var(--ui-surface-soft)] px-3 py-2.5 text-left text-sm transition hover:border-[var(--ui-primary)] hover:bg-[color-mix(in_srgb,var(--ui-primary)_10%,var(--ui-mix-base))]"
         @click="emit('select-team', option.teamId)"
       >
         <span class="font-semibold text-[var(--ui-text)]">{{ option.teamName }}</span>
@@ -122,13 +122,13 @@ const openCandidate = (uid: string) => {
           <li v-for="item in visibleWeaknesses" :key="item">• {{ item }}</li>
         </ul>
       </div>
-      <div v-if="visibleSuggestedTags.length" class="rounded-2xl bg-[color-mix(in_srgb,var(--ui-primary)_8%,white)] p-3">
+      <div v-if="visibleSuggestedTags.length" class="rounded-2xl bg-[color-mix(in_srgb,var(--ui-primary)_10%,var(--ui-mix-base))] p-3">
         <div class="text-xs font-semibold text-[var(--ui-primary-strong)]">{{ t('aiAssistant.cards.suggestedTags') }}</div>
         <div class="mt-2 flex flex-wrap gap-2">
           <span v-for="item in visibleSuggestedTags" :key="item" class="rounded-full bg-[var(--ui-surface)] px-2.5 py-1 text-xs text-[var(--ui-primary-strong)]">{{ item }}</span>
         </div>
       </div>
-      <div v-if="visibleCompetitionTypes.length && !props.compact" class="rounded-2xl bg-[color-mix(in_srgb,var(--ui-primary)_6%,white)] p-3">
+      <div v-if="visibleCompetitionTypes.length && !props.compact" class="rounded-2xl bg-[color-mix(in_srgb,var(--ui-primary)_8%,var(--ui-mix-base))] p-3">
         <div class="text-xs font-semibold text-[var(--ui-primary-strong)]">{{ t('aiAssistant.cards.suitableCompetitionTypes') }}</div>
         <div class="mt-2 flex flex-wrap gap-2">
           <span v-for="item in visibleCompetitionTypes" :key="item" class="rounded-full bg-[var(--ui-surface)] px-2.5 py-1 text-xs text-[var(--ui-primary-strong)]">{{ item }}</span>

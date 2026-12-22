@@ -792,15 +792,15 @@ const getTypeLabel = (type: string) => {
       </el-button>
     </template>
     <!-- Sticky Page Header -->
-    <div v-if="competition" class="sticky top-0 z-50 bg-white/90 dark:bg-neutral-900/90 backdrop-blur-md px-6 py-3 mb-6 border-b dark:border-neutral-800 shadow-sm rounded-[18px]">
+    <div v-if="competition" class="sticky top-0 z-50 bg-white/90 dark:bg-neutral-900/90 backdrop-blur-md px-4 sm:px-6 py-3 mb-6 border border-[var(--ui-border)] shadow-sm rounded-[18px]">
         <el-page-header @back="router.back()" :title="t('common.back')">
             <template #content>
-                <div class="flex items-center gap-3">
-                    <span class="text-lg font-bold truncate max-w-[400px] text-gray-900 dark:text-neutral-100">{{ competition.title }}</span>
+                <div class="flex items-center gap-3 min-w-0">
+                    <span class="text-base sm:text-lg font-bold truncate max-w-[200px] sm:max-w-[400px] text-gray-900 dark:text-neutral-100">{{ competition.title }}</span>
                 </div>
             </template>
             <template #extra>
-                <div class="flex items-center gap-3">
+                <div class="flex flex-wrap items-center gap-2 sm:gap-3">
                     <StatusBadge :status="competition.status" :label="t(`competition.status.${competition.status}`)" />
                     <div class="h-4 w-px bg-gray-200 dark:bg-neutral-700 mx-2"></div>
 
@@ -841,7 +841,7 @@ const getTypeLabel = (type: string) => {
 
     <div v-if="competition" class="max-w-5xl mx-auto space-y-6">
       <!-- Main Info Card -->
-      <div class="bg-[var(--ui-surface-strong)] rounded-xl border border-[var(--ui-border)] shadow-sm p-8 relative overflow-hidden group hover:shadow-md transition-shadow duration-300">
+      <div class="bg-[var(--ui-surface-strong)] rounded-xl border border-[var(--ui-border)] shadow-sm p-5 sm:p-8 relative overflow-hidden group hover:shadow-md transition-shadow duration-300">
         <!-- Background Decoration -->
         <div class="absolute top-0 right-0 w-64 h-64 bg-primary-50/50 dark:bg-primary-900/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 pointer-events-none"></div>
 
@@ -862,10 +862,10 @@ const getTypeLabel = (type: string) => {
             </div>
 
             <!-- Title -->
-            <h1 class="text-3xl font-bold text-[var(--ui-text)] mb-4 leading-tight">{{ competition.title }}</h1>
+            <h1 class="text-2xl sm:text-3xl font-bold text-[var(--ui-text)] mb-4 leading-tight">{{ competition.title }}</h1>
 
             <!-- Host & Meta -->
-            <div class="flex items-center gap-6 text-sm text-[var(--ui-text-soft)] mb-8 border-b border-[var(--ui-border)] pb-8">
+            <div class="flex flex-wrap items-center gap-4 sm:gap-6 text-sm text-[var(--ui-text-soft)] mb-8 border-b border-[var(--ui-border)] pb-6 sm:pb-8">
                 <div class="flex items-center gap-2">
                     <el-icon class="text-[var(--ui-text-soft)]"><School /></el-icon>
                     <span class="font-medium text-[var(--ui-text-muted)]">{{ competition.hostUnit }}</span>
@@ -976,7 +976,7 @@ const getTypeLabel = (type: string) => {
             </div>
 
             <!-- Action Buttons -->
-            <div class="mt-8 pt-8 border-t border-[var(--ui-border)] flex gap-4">
+            <div class="mt-8 pt-8 border-t border-[var(--ui-border)] flex flex-wrap gap-3 sm:gap-4">
                 <el-button 
                     v-if="isCaptain && isCompetitionStarted" 
                     type="success" 
@@ -1083,11 +1083,13 @@ const getTypeLabel = (type: string) => {
 
         <div>
             <h3 class="text-sm font-bold text-gray-500 dark:text-neutral-400 uppercase tracking-wider mb-4">{{ t('competition.scores') }}</h3>
+            <div class="ui-table-scroll">
             <el-table 
                  :data="resultsData" 
                  v-loading="worksLoading || teamLoading" 
                  border 
                  stripe 
+                 style="width: 100%"
                  class="!rounded-lg overflow-hidden dark-table-override"
                  :row-class-name="({ row }: { row: any }) => row.award && isResultVisible ? 'bg-orange-50/50 dark:bg-orange-900/10' : ''"
              >
@@ -1163,6 +1165,7 @@ const getTypeLabel = (type: string) => {
                     </template>
                 </el-table-column>
             </el-table>
+            </div>
         </div>
       </div>
 
@@ -1199,8 +1202,8 @@ const getTypeLabel = (type: string) => {
       </div>
 
       <!-- Teams Section -->
-      <div v-if="!isCompetitionEnded" class="bg-white dark:bg-neutral-800 rounded-xl border border-gray-100 dark:border-neutral-700 shadow-sm p-6">
-        <div class="flex justify-between items-center mb-6">
+      <div v-if="!isCompetitionEnded" class="bg-white dark:bg-neutral-800 rounded-xl border border-gray-100 dark:border-neutral-700 shadow-sm p-5 sm:p-6">
+        <div class="flex flex-wrap justify-between items-center gap-3 mb-6">
             <div class="flex items-center gap-3">
                 <div class="p-2 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-lg">
                     <el-icon><User /></el-icon>
@@ -1402,11 +1405,11 @@ const getTypeLabel = (type: string) => {
                         </div>
                         <span class="text-xs text-[var(--ui-text-soft)]">{{ new Date(version.submitTime).toLocaleString() }}</span>
                     </div>
-                    <div class="flex justify-between items-center gap-3">
-                        <el-link :href="version.fileUrl" target="_blank" type="primary" class="!text-xs truncate max-w-[300px]">
+                    <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 sm:gap-3">
+                        <el-link :href="version.fileUrl" target="_blank" type="primary" class="!text-xs truncate max-w-full sm:max-w-[300px]">
                             {{ version.fileUrl }}
                         </el-link>
-                        <div class="flex gap-2">
+                        <div class="flex flex-wrap gap-2 shrink-0">
                             <el-button 
                                 v-if="!version.isFinal" 
                                 type="primary" 
@@ -1578,21 +1581,12 @@ const getTypeLabel = (type: string) => {
 }
 
 .rich-text-content :deep(th), .rich-text-content :deep(td) {
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ui-border);
   padding: 0.5rem;
 }
 
 .rich-text-content :deep(th) {
-  background-color: #f9fafb;
-}
-
-html.dark .rich-text-content :deep(th) {
-  background-color: #374151;
-}
-
-html.dark .rich-text-content :deep(th),
-html.dark .rich-text-content :deep(td) {
-  border-color: #4b5563;
+  background-color: var(--ui-surface-soft);
 }
 
 .sticky-sidebar {
