@@ -8,10 +8,12 @@ import com.example.subject_competition_management_system.dto.tag.TagClassifyCont
 import com.example.subject_competition_management_system.dto.tag.TagClassifyDecision;
 import com.example.subject_competition_management_system.entity.Competition;
 import com.example.subject_competition_management_system.entity.Department;
+import com.example.subject_competition_management_system.entity.Role;
 import com.example.subject_competition_management_system.entity.Tag;
 import com.example.subject_competition_management_system.entity.Team;
 import com.example.subject_competition_management_system.entity.TeamMember;
 import com.example.subject_competition_management_system.entity.User;
+import com.example.subject_competition_management_system.entity.UserProfile;
 import com.example.subject_competition_management_system.entity.UserTagFact;
 import com.example.subject_competition_management_system.entity.Work;
 import com.example.subject_competition_management_system.exception.ResourceNotFoundException;
@@ -42,6 +44,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -392,6 +395,132 @@ class TagAutoClassifyControllerTest {
                 .andExpect(jsonPath("$.applied").value(true));
     }
 
+    @Test
+    void autoClassifyApplyUserProfileEnforcesDeptAdminBoundariesEndToEndWithRealService() throws Exception {
+        TagRepository tagRepository = mock(TagRepository.class);
+        LlmClient llmClient = mock(LlmClient.class);
+        UserRepository userRepository = mock(UserRepository.class);
+        UserTagFactRepository userTagFactRepository = mock(UserTagFactRepository.class);
+        CompetitionRepository competitionRepository = mock(CompetitionRepository.class);
+        WorkRepository workRepository = mock(WorkRepository.class);
+        TeamMemberRepository teamMemberRepository = mock(TeamMemberRepository.class);
+
+        Tag pythonCap = createTag(9L, "PYTHON", "Python", Tag.TYPE_CAPABILITY);
+        Tag aiDomain = createTag(1L, "AI_LLM_APPLICATION", "智能应用", Tag.TYPE_DOMAIN);
+        aiDomain.setCapabilityTags(new LinkedHashSet<>(List.of(pythonCap)));
+
+        when(tagRepository.findActiveByTagTypeWithCapabilities(Tag.TYPE_DOMAIN, Tag.STATUS_ACTIVE))
+                .thenReturn(List.of(aiDomain));
+        when(tagRepository.findAllByTagTypeAndStatusOrderBySortOrderAscNameZhAsc(Tag.TYPE_CAPABILITY, Tag.STATUS_ACTIVE))
+                .thenReturn(List.of(pythonCap));
+        when(llmClient.complete(anyList(), any(LlmClient.CompletionOptions.class)))
+                .thenReturn(LlmClient.CompletionResult.success(
+                        "{\"domainCode\":\"AI_LLM_APPLICATION\",\"capabilityCodes\":[\"PYTHON\"],\"confidence\":0.90,\"reason\":\"擅长Python\"}",
+                        "deepseek-chat"
+                ));
+
+        User sameDeptStudent = createUserWithDeptAndRole("2024013011", 1L, "ROLE_STUDENT");
+        User otherDeptStudent = createUserWithDeptAndRole("2024013012", 2L, "ROLE_STUDENT");
+        User noDeptStudent = createUserWithDeptAndRole("2024013014", null, "ROLE_STUDENT");
+        User sameDeptAdmin = createUserWithDeptAndRole("1000000001", 1L, "ROLE_ADMIN");
+
+        when(userRepository.findByUid("2024013011")).thenReturn(Optional.of(sameDeptStudent));
+        when(userRepository.findByUid("2024013012")).thenReturn(Optional.of(otherDeptStudent));
+        when(userRepository.findByUid("2024013014")).thenReturn(Optional.of(noDeptStudent));
+        when(userRepository.findByUid("1000000001")).thenReturn(Optional.of(sameDeptAdmin));
+        when(userTagFactRepository.findByUserUidAndCapabilityIdAndSource(any(), any(), any()))
+                .thenReturn(Optional.empty());
+
+        TagAutoClassifyService realService = new TagAutoClassifyService(
+                tagRepository,
+                llmClient,
+                new ObjectMapper(),
+                new TagAutoClassifyProperties(),
+                userRepository,
+                userTagFactRepository,
+                competitionRepository,
+                workRepository,
+                teamMemberRepository
+        );
+        MockMvc realMvc = MockMvcBuilders.standaloneSetup(new TagAutoClassifyController(realService))
+                .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
+                .build();
+
+        setPrincipal("1000000010", "ROLE_DEPT_ADMIN", 1L);
+
+        // 1. 跨院系用户 -> 403 Forbidden
+        realMvc.perform(post("/api/tags/auto-classify/apply")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "text": "熟悉 Python",
+                                  "contextType": "USER_PROFILE",
+                                  "targetId": "2024013012"
+                                }
+                                """))
+                .andExpect(status().isForbidden());
+
+        // 2. 无院系用户 -> 403 Forbidden
+        realMvc.perform(post("/api/tags/auto-classify/apply")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "text": "熟悉 Python",
+                                  "contextType": "USER_PROFILE",
+                                  "targetId": "2024013014"
+                                }
+                                """))
+                .andExpect(status().isForbidden());
+
+        // 3. 目标为 ROLE_ADMIN（即使同院系） -> 403 Forbidden
+        realMvc.perform(post("/api/tags/auto-classify/apply")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "text": "熟悉 Python",
+                                  "contextType": "USER_PROFILE",
+                                  "targetId": "1000000001"
+                                }
+                                """))
+                .andExpect(status().isForbidden());
+
+        verify(llmClient, never()).complete(anyList(), any());
+        verify(userTagFactRepository, never()).save(any());
+
+        // 4. 同院系普通学生 -> 200 OK 且落库
+        realMvc.perform(post("/api/tags/auto-classify/apply")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "text": "熟悉 Python",
+                                  "contextType": "USER_PROFILE",
+                                  "targetId": "2024013011"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.applied").value(true))
+                .andExpect(jsonPath("$.source").value("AI_AUTO"))
+                .andExpect(jsonPath("$.targetId").value("2024013011"));
+    }
+
+    private User createUserWithDeptAndRole(String uid, Long deptId, String roleCode) {
+        User user = new User();
+        user.setUid(uid);
+        Role role = new Role();
+        role.setRoleCode(roleCode);
+        user.setRoles(Set.of(role));
+        UserProfile profile = new UserProfile();
+        profile.setUserId(uid);
+        profile.setUser(user);
+        if (deptId != null) {
+            Department department = new Department();
+            department.setId(deptId);
+            profile.setDepartment(department);
+        }
+        user.setProfile(profile);
+        return user;
+    }
+
     private Tag createTag(Long id, String code, String nameZh, String type) {
         Tag tag = new Tag();
         tag.setId(id);
@@ -403,13 +532,17 @@ class TagAutoClassifyControllerTest {
     }
 
     private void setPrincipal(String uid, String role) {
+        setPrincipal(uid, role, null);
+    }
+
+    private void setPrincipal(String uid, String role, Long departmentId) {
         UserDetailsImpl principal = new UserDetailsImpl(
                 uid,
                 uid + "@scms.local",
                 uid,
                 null,
                 "secret",
-                null,
+                departmentId,
                 true,
                 List.of(new SimpleGrantedAuthority(role))
         );

@@ -11,6 +11,7 @@ import com.example.subject_competition_management_system.entity.Tag;
 import com.example.subject_competition_management_system.entity.Team;
 import com.example.subject_competition_management_system.entity.TeamMember;
 import com.example.subject_competition_management_system.entity.User;
+import com.example.subject_competition_management_system.entity.UserProfile;
 import com.example.subject_competition_management_system.entity.UserTagFact;
 import com.example.subject_competition_management_system.entity.Work;
 import com.example.subject_competition_management_system.exception.ResourceNotFoundException;
@@ -364,6 +365,11 @@ public class TagAutoClassifyService {
                 }
                 User user = userRepository.findByUid(targetUid)
                         .orElseThrow(() -> new ResourceNotFoundException("用户不存在: " + targetUid));
+                if (operator.isDeptAdmin() && !operator.isSuperAdmin() && !targetUid.equals(operator.uid())) {
+                    if (!canDeptAdminModifyUser(user, operator.departmentId())) {
+                        throw new AccessDeniedException("无权修改非本学院用户或系统管理员的自动归类标签");
+                    }
+                }
                 yield AuthorizedTarget.forUser(targetUid, user);
             }
             case COMPETITION -> {
@@ -393,6 +399,22 @@ public class TagAutoClassifyService {
                 yield AuthorizedTarget.forWork(String.valueOf(workId), work);
             }
         };
+    }
+
+    private boolean canDeptAdminModifyUser(User targetUser, Long operatorDeptId) {
+        if (targetUser == null || operatorDeptId == null) {
+            return false;
+        }
+        boolean targetIsSuperAdmin = targetUser.getRoles() != null && targetUser.getRoles().stream()
+                .filter(Objects::nonNull)
+                .anyMatch(role -> "ROLE_ADMIN".equals(role.getRoleCode()));
+        if (targetIsSuperAdmin) {
+            return false;
+        }
+        UserProfile profile = targetUser.getProfile();
+        return profile != null
+                && profile.getDepartment() != null
+                && Objects.equals(profile.getDepartment().getId(), operatorDeptId);
     }
 
     private boolean canModifyWork(Work work, OperatorContext operator) {

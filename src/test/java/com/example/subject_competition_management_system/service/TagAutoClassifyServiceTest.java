@@ -8,10 +8,12 @@ import com.example.subject_competition_management_system.dto.tag.TagClassifyCont
 import com.example.subject_competition_management_system.dto.tag.TagClassifyDecision;
 import com.example.subject_competition_management_system.entity.Competition;
 import com.example.subject_competition_management_system.entity.Department;
+import com.example.subject_competition_management_system.entity.Role;
 import com.example.subject_competition_management_system.entity.Tag;
 import com.example.subject_competition_management_system.entity.Team;
 import com.example.subject_competition_management_system.entity.TeamMember;
 import com.example.subject_competition_management_system.entity.User;
+import com.example.subject_competition_management_system.entity.UserProfile;
 import com.example.subject_competition_management_system.entity.UserTagFact;
 import com.example.subject_competition_management_system.entity.Work;
 import com.example.subject_competition_management_system.exception.ResourceNotFoundException;
@@ -393,6 +395,66 @@ class TagAutoClassifyServiceTest {
     }
 
     @Test
+    void applyUserProfileEnforcesDeptAdminDepartmentAndRoleBoundaries() {
+        User sameDeptStudent = createUserWithDeptAndRole("2024013011", 1L, "ROLE_STUDENT");
+        User otherDeptStudent = createUserWithDeptAndRole("2024013012", 2L, "ROLE_STUDENT");
+        User noProfileUser = new User();
+        noProfileUser.setUid("2024013013");
+        User noDeptUser = createUserWithDeptAndRole("2024013014", null, "ROLE_STUDENT");
+        User sameDeptSuperAdmin = createUserWithDeptAndRole("1000000001", 1L, "ROLE_ADMIN");
+        User deptAdminSelf = createUserWithDeptAndRole("1000000010", 1L, "ROLE_DEPT_ADMIN");
+
+        when(userRepository.findByUid("2024013011")).thenReturn(Optional.of(sameDeptStudent));
+        when(userRepository.findByUid("2024013012")).thenReturn(Optional.of(otherDeptStudent));
+        when(userRepository.findByUid("2024013013")).thenReturn(Optional.of(noProfileUser));
+        when(userRepository.findByUid("2024013014")).thenReturn(Optional.of(noDeptUser));
+        when(userRepository.findByUid("1000000001")).thenReturn(Optional.of(sameDeptSuperAdmin));
+        when(userRepository.findByUid("1000000010")).thenReturn(Optional.of(deptAdminSelf));
+        when(userTagFactRepository.findByUserUidAndCapabilityIdAndSource(any(), any(), eq(UserTagFact.SOURCE_AI_AUTO)))
+                .thenReturn(Optional.empty());
+        when(llmClient.complete(anyList(), any(LlmClient.CompletionOptions.class)))
+                .thenReturn(LlmClient.CompletionResult.success(
+                        "{\"domainCode\":\"AI_LLM_APPLICATION\",\"capabilityCodes\":[\"PYTHON\"],\"confidence\":0.88,\"reason\":\"擅长Python\"}",
+                        "deepseek-chat"
+                ));
+
+        TagAutoClassifyService.OperatorContext deptAdmin = deptAdminOp("1000000010", 1L);
+
+        // 1. 跨院系学生 -> 403 且不触发 LLM
+        TagAutoClassifyApplyRequest otherDeptReq = userProfileReq("2024013012");
+        assertThrows(AccessDeniedException.class, () -> service.classifyAndApply(otherDeptReq, deptAdmin));
+
+        // 2. 目标无档案或无院系 -> 403 且不触发 LLM
+        TagAutoClassifyApplyRequest noProfileReq = userProfileReq("2024013013");
+        assertThrows(AccessDeniedException.class, () -> service.classifyAndApply(noProfileReq, deptAdmin));
+        TagAutoClassifyApplyRequest noDeptReq = userProfileReq("2024013014");
+        assertThrows(AccessDeniedException.class, () -> service.classifyAndApply(noDeptReq, deptAdmin));
+
+        // 3. 目标为 ROLE_ADMIN（即使同院系） -> 403 且不触发 LLM
+        TagAutoClassifyApplyRequest superAdminReq = userProfileReq("1000000001");
+        assertThrows(AccessDeniedException.class, () -> service.classifyAndApply(superAdminReq, deptAdmin));
+
+        // 4. 院系管理员自身无 departmentId 时操作他人 -> 403 且不触发 LLM
+        TagAutoClassifyApplyRequest sameDeptReq = userProfileReq("2024013011");
+        assertThrows(AccessDeniedException.class, () -> service.classifyAndApply(sameDeptReq, deptAdminOp("1000000099", null)));
+
+        verify(llmClient, never()).complete(anyList(), any());
+        verify(userTagFactRepository, never()).save(any());
+
+        // 5. 同院系普通学生 -> 放行并落库
+        TagAutoClassifyApplyResponse allowedResp = service.classifyAndApply(sameDeptReq, deptAdmin);
+        assertTrue(allowedResp.isApplied());
+        assertEquals("2024013011", allowedResp.getTargetId());
+        assertEquals(UserTagFact.SOURCE_AI_AUTO, allowedResp.getSource());
+
+        // 6. 院系管理员操作本人档案 -> 放行
+        TagAutoClassifyApplyResponse selfResp = service.classifyAndApply(userProfileReq("1000000010"), deptAdmin);
+        assertTrue(selfResp.isApplied());
+        assertEquals("1000000010", selfResp.getTargetId());
+        verify(userTagFactRepository, times(2)).save(any());
+    }
+
+    @Test
     void applyDoesNotPersistWhenMediumConfidenceUnconfirmedAndPersistsWhenConfirmed() {
         User user = new User();
         user.setUid("2024013001");
@@ -615,6 +677,32 @@ class TagAutoClassifyServiceTest {
         assertEquals(softwareDomain, work.getDomainTag());
         assertEquals(Set.of(springBootCap), work.getCapabilityTags());
         assertFalse(work.getCapabilityTags().contains(mlCap));
+    }
+
+    private TagAutoClassifyApplyRequest userProfileReq(String targetUid) {
+        TagAutoClassifyApplyRequest request = new TagAutoClassifyApplyRequest();
+        request.setText("熟悉 Python 机器学习开发");
+        request.setContextType(TagClassifyContextType.USER_PROFILE);
+        request.setTargetId(targetUid);
+        return request;
+    }
+
+    private User createUserWithDeptAndRole(String uid, Long deptId, String roleCode) {
+        User user = new User();
+        user.setUid(uid);
+        Role role = new Role();
+        role.setRoleCode(roleCode);
+        user.setRoles(Set.of(role));
+        UserProfile profile = new UserProfile();
+        profile.setUserId(uid);
+        profile.setUser(user);
+        if (deptId != null) {
+            Department department = new Department();
+            department.setId(deptId);
+            profile.setDepartment(department);
+        }
+        user.setProfile(profile);
+        return user;
     }
 
     private Work createOwnedWork(Long workId, Long teamId, String captainUid, Long deptId) {
