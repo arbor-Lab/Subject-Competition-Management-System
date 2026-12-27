@@ -1,5 +1,7 @@
 # Subject Competition Management System (SCMS)
 
+**中文** | [English](README_EN.md)
+
 基于 Spring Boot 3.5 + Vue 3 + TypeScript + MySQL 的高校学科竞赛全生命周期管理与智能组队平台，覆盖竞赛发布、组队招募、作品版本管理、利益冲突回避评审与申诉仲裁、好友与群组实时通信、多维度能力画像与队友/竞赛推荐。
 
 ## 核心特性
