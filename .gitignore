@@ -49,7 +49,7 @@ tmp/
 output/
 
 ### AI Tooling ###
-
+.codex/
 .tmp.driveupload/
 .tmp.drivedownload/
 frontend/AGENTS.md
