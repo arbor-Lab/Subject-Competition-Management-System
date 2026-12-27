@@ -222,6 +222,21 @@ class AiAssistantFacadeTest {
         assertEquals(2, response.getReferences().size());
     }
 
+    @Test
+    void skillAnalysisFallbackDoesNotBindEndorsementsToRecommendationAccuracy() {
+        when(aiAssistantService.buildSkillAnalysisFallback(nullable(com.example.subject_competition_management_system.entity.UserProfile.class), any(SkillAnalysisResponse.class), anyList()))
+                .thenCallRealMethod();
+        SkillAnalysisResponse analysis = new SkillAnalysisResponse();
+        analysis.setStrengths(List.of("Python"));
+        analysis.setWeaknesses(List.of("缺少参赛记录"));
+
+        String fallback = aiAssistantService.buildSkillAnalysisFallback(null, analysis, Collections.emptyList());
+
+        assertTrue(fallback.contains("技能标签与竞赛项目经历"));
+        assertTrue(fallback.contains("队友背书将作为协作信誉展示在个人技能画像中"));
+        assertTrue(!fallback.contains("背书信息，提升推荐准确度"));
+    }
+
     private User createUser(String uid, String roleCode) {
         Role role = new Role();
         role.setRoleCode(roleCode);

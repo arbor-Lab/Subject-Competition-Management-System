@@ -114,7 +114,7 @@ public class AiAssistantService {
                 ? "当前暂无明确竞赛推荐结果"
                 : "适合重点关注 " + recommendedCompetitions.stream().limit(3).map(CompetitionResponse::getTitle).collect(Collectors.joining("、"));
         return "从系统画像来看，你当前的主要优势集中在 " + strengths + "。需要优先补强的方面包括：" + weaknesses
-                + "。" + competitions + "。建议继续完善技能标签、项目经历和背书信息，提升推荐准确度。";
+                + "。" + competitions + "。建议继续完善技能标签与竞赛项目经历，提升推荐准确度；队友背书将作为协作信誉展示在个人技能画像中。";
     }
 
     public String buildTeamSuggestionFallback(Team team, TeamSuggestionResponse suggestion) {
