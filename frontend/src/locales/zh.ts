@@ -113,7 +113,7 @@ export default {
     certificationDesc: '当前“认证”更强调可信度而不是单独勋章。省级及以上获奖、与领域强相关的持续参赛记录，以及稳定的高质量 XP 积累，都会提高系统对该技能熟练度的置信判断。',
     recommendationEngine: '推荐引擎工作原理',
     xpTitle: '技能经验值 (XP)',
-    xpDesc: '通过实战积累 XP。XP 由“参与分”与“获奖加成”组成。100 XP = ⭐, 250 XP = ⭐⭐, 500 XP = ⭐⭐⭐。',
+    xpDesc: '通过实战积累 XP。XP 由“参与分”与“获奖加成”组成。<250 XP = ⭐, ≥250 XP = ⭐⭐, ≥500 XP = ⭐⭐⭐。',
     endorsementTitle: '队友背书',
     endorsementDesc: '竞赛结束后，您的队友可以为您在项目中的技术表现进行“背书”。队友背书会统计并展示在您的个人技能画像与雷达图中，作为协作信誉参考（不直接参与推荐排序加权）。',
     timeDecayTitle: '时间衰减机制',
@@ -1217,7 +1217,6 @@ export default {
     }
   },
   review: {
-    anonymousTeam: '匿名小队',
     workTitle: '作品标题',
     team: '参赛队伍',
     gradeWork: '作品评审',

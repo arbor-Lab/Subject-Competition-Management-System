@@ -107,7 +107,7 @@ export default {
     certificationDesc: 'The current notion of certification emphasizes trustworthiness rather than a standalone badge. Provincial-level and above awards, sustained competition records strongly aligned with a domain, and stable high-quality XP accumulation all increase the system’s confidence in this skill.',
     recommendationEngine: 'Recommendation Engine Principle',
     xpTitle: 'Skill XP (Experience Points)',
-    xpDesc: 'Earn XP through practice. XP = Participation + Awards. 100 XP = ⭐, 250 XP = ⭐⭐, 500 XP = ⭐⭐⭐.',
+    xpDesc: 'Earn XP through practice. XP = Participation + Awards. <250 XP = ⭐, ≥250 XP = ⭐⭐, ≥500 XP = ⭐⭐⭐.',
     endorsementTitle: 'Peer Endorsements',
     endorsementDesc: 'After a competition, teammates can endorse your technical performance. Peer endorsements are aggregated and displayed in your skill profile and radar chart as collaboration credibility signals (not used as ranking weights in recommendation scoring).',
     timeDecayTitle: 'Time Decay Mechanism',
