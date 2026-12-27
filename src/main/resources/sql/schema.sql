@@ -9,6 +9,7 @@ DROP TABLE IF EXISTS review_details;
 DROP TABLE IF EXISTS reviews;
 DROP TABLE IF EXISTS review_template_criteria;
 DROP TABLE IF EXISTS review_templates;
+DROP TABLE IF EXISTS work_capabilities;
 DROP TABLE IF EXISTS work_versions;
 DROP TABLE IF EXISTS works;
 DROP TABLE IF EXISTS team_recruitment_tags;
@@ -24,6 +25,7 @@ DROP TABLE IF EXISTS competition_awards;
 DROP TABLE IF EXISTS competition_scoring_items;
 DROP TABLE IF EXISTS competition_configs;
 DROP TABLE IF EXISTS competition_reservations;
+DROP TABLE IF EXISTS competition_capabilities;
 DROP TABLE IF EXISTS competition_domains;
 DROP TABLE IF EXISTS competition_expert_tags;
 DROP TABLE IF EXISTS peer_endorsements;
@@ -151,6 +153,8 @@ CREATE TABLE competitions (
     conclusion_time DATETIME NOT NULL,
     max_participants INT NOT NULL DEFAULT 5,
     min_team_members INT NOT NULL DEFAULT 1,
+    tag_source VARCHAR(32) COMMENT '标签来源（如 AI_AUTO）',
+    tag_confidence DOUBLE COMMENT '标签自动归类置信度',
     create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     update_time DATETIME NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT fk_competition_creator FOREIGN KEY (created_by) REFERENCES sys_users (uid),
@@ -258,6 +262,14 @@ CREATE TABLE competition_domains (
     CONSTRAINT fk_competition_domain_competition FOREIGN KEY (competition_id) REFERENCES competitions (id) ON DELETE CASCADE,
     CONSTRAINT fk_competition_domain_domain FOREIGN KEY (domain_id) REFERENCES sys_tags (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='竞赛领域关联表';
+
+CREATE TABLE competition_capabilities (
+    competition_id BIGINT NOT NULL,
+    capability_id BIGINT NOT NULL,
+    PRIMARY KEY (competition_id, capability_id),
+    CONSTRAINT fk_competition_capability_competition FOREIGN KEY (competition_id) REFERENCES competitions (id) ON DELETE CASCADE,
+    CONSTRAINT fk_competition_capability_tag FOREIGN KEY (capability_id) REFERENCES sys_tags (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='竞赛技能关联表';
 
 CREATE TABLE competition_scoring_items (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -377,12 +389,24 @@ CREATE TABLE works (
     description LONGTEXT,
     file_url VARCHAR(255),
     status VARCHAR(255) DEFAULT 'SUBMITTED',
+    domain_id BIGINT COMMENT '作品归属领域标签ID',
+    tag_source VARCHAR(32) COMMENT '标签来源（如 AI_AUTO）',
+    tag_confidence DOUBLE COMMENT '标签自动归类置信度',
     create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     update_time DATETIME NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY uk_work_team (team_id),
     CONSTRAINT fk_work_team FOREIGN KEY (team_id) REFERENCES teams (id) ON DELETE CASCADE,
+    CONSTRAINT fk_work_domain FOREIGN KEY (domain_id) REFERENCES sys_tags (id) ON DELETE SET NULL,
     CONSTRAINT chk_work_status CHECK (status IN ('SUBMITTED', 'REVIEWING', 'REVIEWED', 'GRADED'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='作品表';
+
+CREATE TABLE work_capabilities (
+    work_id BIGINT NOT NULL,
+    capability_id BIGINT NOT NULL,
+    PRIMARY KEY (work_id, capability_id),
+    CONSTRAINT fk_work_capability_work FOREIGN KEY (work_id) REFERENCES works (id) ON DELETE CASCADE,
+    CONSTRAINT fk_work_capability_tag FOREIGN KEY (capability_id) REFERENCES sys_tags (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='作品技能关联表';
 
 CREATE TABLE work_versions (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,

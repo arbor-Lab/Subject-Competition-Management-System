@@ -343,8 +343,10 @@ public class UnifiedTagService {
         // 第一层推荐直接使用已有事实数据，优先采用高置信度或高经验值的候选能力。
         facts.stream()
                 .filter(fact -> fact.getCapability() != null)
+                .filter(fact -> !Tag.STATUS_INACTIVE.equals(fact.getCapability().getStatus()))
                 .filter(fact -> !selectedIds.contains(fact.getCapability().getId()))
                 .filter(fact -> UserTagFact.SOURCE_SYSTEM_INFERRED.equals(fact.getSource())
+                        || UserTagFact.SOURCE_AI_AUTO.equals(fact.getSource())
                         || UserTagFact.SOURCE_AWARD_GRANTED.equals(fact.getSource())
                         || UserTagFact.SOURCE_ENDORSED.equals(fact.getSource())
                         || safeDouble(fact.getConfidence()) >= 0.7)

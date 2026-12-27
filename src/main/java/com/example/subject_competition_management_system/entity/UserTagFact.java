@@ -14,6 +14,7 @@ public class UserTagFact extends BaseEntity {
     public static final String SOURCE_ENDORSED = "ENDORSED";
     public static final String SOURCE_ADMIN_GRANTED = "ADMIN_GRANTED";
     public static final String SOURCE_SYSTEM_INFERRED = "SYSTEM_INFERRED";
+    public static final String SOURCE_AI_AUTO = "AI_AUTO";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

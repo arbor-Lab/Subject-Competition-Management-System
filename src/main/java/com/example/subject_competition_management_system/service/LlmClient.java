@@ -75,6 +75,10 @@ public class LlmClient {
     }
 
     public CompletionResult complete(List<PromptMessage> messages) {
+        return complete(messages, CompletionOptions.defaults());
+    }
+
+    public CompletionResult complete(List<PromptMessage> messages, CompletionOptions options) {
         List<PromptMessage> normalizedMessages = normalizeMessages(messages);
         if (normalizedMessages.isEmpty()) {
             return CompletionResult.fallback(buildFallbackWarning("AI 上下文为空"));
@@ -82,22 +86,15 @@ public class LlmClient {
         if (!enabled) {
             return CompletionResult.fallback("当前仅启用规则助理");
         }
-        if (isBlank(baseUrl) || isBlank(apiKey) || isBlank(model)) {
+        CompletionOptions effectiveOptions = options != null ? options : CompletionOptions.defaults();
+        String effectiveModel = resolveModel(effectiveOptions);
+        if (isBlank(baseUrl) || isBlank(apiKey) || isBlank(effectiveModel)) {
             return CompletionResult.fallback(buildFallbackWarning("模型配置不完整"));
         }
 
         long startNs = System.nanoTime();
         try {
-            Map<String, Object> payload = new HashMap<>();
-            payload.put("model", model);
-            payload.put("messages", normalizedMessages);
-            payload.put("temperature", temperature);
-            payload.put("top_p", topP);
-            if (maxTokens > 0) {
-                payload.put("max_tokens", maxTokens);
-            }
-            payload.put("frequency_penalty", frequencyPenalty);
-            payload.put("presence_penalty", presencePenalty);
+            Map<String, Object> payload = buildPayload(normalizedMessages, effectiveOptions);
 
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(resolveEndpoint(baseUrl)))
@@ -116,17 +113,43 @@ public class LlmClient {
 
             JsonNode root = objectMapper.readTree(response.body());
             JsonNode contentNode = root.path("choices").path(0).path("message").path("content");
-            if (contentNode.isMissingNode() || contentNode.asText().isBlank()) {
+            if (contentNode.isMissingNode() || contentNode.isNull() || contentNode.asText().isBlank()) {
                 return CompletionResult.fallback(buildFallbackWarning("模型返回空内容"));
             }
             meterRegistry.counter("scms.ai.llm.requests", "provider", providerTag(), "result", "success").increment();
-            return CompletionResult.success(contentNode.asText().trim(), model);
+            return CompletionResult.success(contentNode.asText().trim(), effectiveModel);
         } catch (Exception ex) {
             recordLatency(startNs, "exception");
             log.warn("AI request error: {}", ex.getMessage());
             meterRegistry.counter("scms.ai.llm.requests", "provider", providerTag(), "result", "error").increment();
             return CompletionResult.fallback(buildFallbackWarning("模型暂时不可用"));
         }
+    }
+
+    Map<String, Object> buildPayload(List<PromptMessage> normalizedMessages, CompletionOptions options) {
+        CompletionOptions effectiveOptions = options != null ? options : CompletionOptions.defaults();
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("model", resolveModel(effectiveOptions));
+        payload.put("messages", normalizedMessages);
+        payload.put("temperature", effectiveOptions.temperature() != null ? effectiveOptions.temperature() : temperature);
+        payload.put("top_p", topP);
+        int effectiveMaxTokens = effectiveOptions.maxTokens() != null ? effectiveOptions.maxTokens() : maxTokens;
+        if (effectiveMaxTokens > 0) {
+            payload.put("max_tokens", effectiveMaxTokens);
+        }
+        payload.put("frequency_penalty", frequencyPenalty);
+        payload.put("presence_penalty", presencePenalty);
+        if (Boolean.TRUE.equals(effectiveOptions.jsonOutput())) {
+            payload.put("response_format", Map.of("type", "json_object"));
+        }
+        return payload;
+    }
+
+    private String resolveModel(CompletionOptions options) {
+        if (options != null && !isBlank(options.model())) {
+            return options.model().trim();
+        }
+        return model;
     }
 
     private String resolveEndpoint(String configuredBaseUrl) {
@@ -183,6 +206,16 @@ public class LlmClient {
     }
 
     public record PromptMessage(String role, String content) {
+    }
+
+    public record CompletionOptions(String model, Double temperature, Integer maxTokens, Boolean jsonOutput) {
+        public static CompletionOptions defaults() {
+            return new CompletionOptions(null, null, null, false);
+        }
+
+        public static CompletionOptions json(String model, Double temperature) {
+            return new CompletionOptions(model, temperature, null, true);
+        }
     }
 
     public record CompletionResult(String content, AiResponseSource responseSource, boolean degraded, String warning, String modelName) {

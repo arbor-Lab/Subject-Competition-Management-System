@@ -107,6 +107,20 @@ public class Competition extends BaseEntity {
     )
     private java.util.Set<Tag> domainTags = new java.util.LinkedHashSet<>();
 
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+            name = "competition_capabilities",
+            joinColumns = @JoinColumn(name = "competition_id"),
+            inverseJoinColumns = @JoinColumn(name = "capability_id")
+    )
+    private java.util.Set<Tag> capabilityTags = new java.util.LinkedHashSet<>();
+
+    @Column(name = "tag_source", length = 32)
+    private String tagSource;
+
+    @Column(name = "tag_confidence")
+    private Double tagConfidence;
+
     public Long getId() {
         return id;
     }
@@ -290,6 +304,30 @@ public class Competition extends BaseEntity {
 
     public void setDomainTags(java.util.Set<Tag> domainTags) {
         this.domainTags = domainTags;
+    }
+
+    public java.util.Set<Tag> getCapabilityTags() {
+        return capabilityTags;
+    }
+
+    public void setCapabilityTags(java.util.Set<Tag> capabilityTags) {
+        this.capabilityTags = capabilityTags;
+    }
+
+    public String getTagSource() {
+        return tagSource;
+    }
+
+    public void setTagSource(String tagSource) {
+        this.tagSource = tagSource;
+    }
+
+    public Double getTagConfidence() {
+        return tagConfidence;
+    }
+
+    public void setTagConfidence(Double tagConfidence) {
+        this.tagConfidence = tagConfidence;
     }
 
     @Override

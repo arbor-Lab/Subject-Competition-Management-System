@@ -3,8 +3,10 @@ package com.example.subject_competition_management_system.entity;
 import jakarta.persistence.*;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Entity
@@ -29,6 +31,24 @@ public class Work extends BaseEntity {
     private String fileUrl; // URL to the uploaded work file
 
     private String status; // SUBMITTED, REVIEWING, GRADED
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "domain_id")
+    private Tag domainTag;
+
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+            name = "work_capabilities",
+            joinColumns = @JoinColumn(name = "work_id"),
+            inverseJoinColumns = @JoinColumn(name = "capability_id")
+    )
+    private Set<Tag> capabilityTags = new LinkedHashSet<>();
+
+    @Column(name = "tag_source", length = 32)
+    private String tagSource;
+
+    @Column(name = "tag_confidence")
+    private Double tagConfidence;
 
     @OneToMany(mappedBy = "work", fetch = FetchType.LAZY)
     private List<Review> reviews = new ArrayList<>();
@@ -137,6 +157,38 @@ public class Work extends BaseEntity {
 
     public void setReviews(List<Review> reviews) {
         this.reviews = reviews;
+    }
+
+    public Tag getDomainTag() {
+        return domainTag;
+    }
+
+    public void setDomainTag(Tag domainTag) {
+        this.domainTag = domainTag;
+    }
+
+    public Set<Tag> getCapabilityTags() {
+        return capabilityTags;
+    }
+
+    public void setCapabilityTags(Set<Tag> capabilityTags) {
+        this.capabilityTags = capabilityTags;
+    }
+
+    public String getTagSource() {
+        return tagSource;
+    }
+
+    public void setTagSource(String tagSource) {
+        this.tagSource = tagSource;
+    }
+
+    public Double getTagConfidence() {
+        return tagConfidence;
+    }
+
+    public void setTagConfidence(Double tagConfidence) {
+        this.tagConfidence = tagConfidence;
     }
 
     @Override
