@@ -4,7 +4,15 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { getEarnedAwards, uploadFile, getUserCard, getPublicProfile } from '@/api/user'
 import { getRecommendedCompetitions } from '@/api/competition'
-import { getTagBootstrap, updateProfileTags, type DomainWithCapabilities, type TagLite } from '@/api/tags'
+import {
+  getTagBootstrap,
+  updateProfileTags,
+  autoClassifyTags,
+  applyAutoClassifyTags,
+  type DomainWithCapabilities,
+  type TagLite,
+  type TagAutoClassifyResponse
+} from '@/api/tags'
 import { sendFriendRequest, getFriendshipStatus } from '@/api/friend'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useI18n } from 'vue-i18n'
@@ -13,7 +21,7 @@ import { getMatchPercent } from '@/utils/match'
 import { getCompetitionTagLabels } from '@/utils/tagProfile'
 import ProfileCapabilityRadar from '@/components/charts/ProfileCapabilityRadar.vue'
 import { getRoleColorClass, getAvatarUrl, getUserDisplayName } from '@/utils/user'
-import { User, Message, Iphone, Picture, Check, Refresh, Trophy, Medal, Camera, School, Reading, Management, Star, Promotion, InfoFilled, StarFilled, Back, Plus } from '@element-plus/icons-vue'
+import { User, Message, Iphone, Picture, Check, Refresh, Trophy, Medal, Camera, School, Reading, Management, Star, Promotion, InfoFilled, StarFilled, Back, Plus, MagicStick } from '@element-plus/icons-vue'
 import PageShell from '@/components/ui/PageShell.vue'
 import CapabilityDomainPicker from '@/components/ui/CapabilityDomainPicker.vue'
 
@@ -29,7 +37,14 @@ const earnedAwards = ref<string[]>([])
 const recommendedCompetitions = ref<any[]>([])
 const loadingRecommended = ref(false)
 const capabilityOptions = ref<TagLite[]>([])
+const domainOptions = ref<TagLite[]>([])
 const domainMappings = ref<DomainWithCapabilities[]>([])
+
+const aiClassifyText = ref('')
+const aiClassifying = ref(false)
+const aiApplying = ref(false)
+const aiPreview = ref<TagAutoClassifyResponse | null>(null)
+const aiPreviewText = ref('')
 
 const userId = computed(() => (route.params.id as string) || authStore.user?.uid)
 const isOwnProfile = computed(() => !route.params.id || route.params.id === authStore.user?.uid)
@@ -84,6 +99,76 @@ const levelMaxXP = computed(() => overallLevel.value * 500)
 const currentLevelXP = computed(() => totalXP.value % 500)
 
 const capabilityMap = computed(() => new Map(capabilityOptions.value.map(tag => [tag.id, tag])))
+const domainCodeMap = computed(() => {
+  const map = new Map<string, TagLite>()
+  for (const domain of domainOptions.value) {
+    if (domain?.code) {
+      map.set(domain.code.trim().toUpperCase(), domain)
+    }
+  }
+  for (const dm of domainMappings.value) {
+    if (dm.domain?.code) {
+      const key = dm.domain.code.trim().toUpperCase()
+      if (!map.has(key)) {
+        map.set(key, dm.domain)
+      }
+    }
+  }
+  return map
+})
+
+const capabilityCodeMap = computed(() => {
+  const map = new Map<string, TagLite>()
+  for (const cap of capabilityOptions.value) {
+    if (cap?.code) {
+      map.set(cap.code.trim().toUpperCase(), cap)
+    }
+  }
+  for (const dm of domainMappings.value) {
+    for (const cap of dm.capabilities || []) {
+      if (cap?.code) {
+        const key = cap.code.trim().toUpperCase()
+        if (!map.has(key)) {
+          map.set(key, cap)
+        }
+      }
+    }
+  }
+  return map
+})
+
+const resolveDomainLabel = (code: string | null | undefined): string => {
+  if (!code) return '-'
+  const tag = domainCodeMap.value.get(code.trim().toUpperCase())
+  return tag ? formatTag(tag.name, locale.value) : code
+}
+
+const resolveCapabilityLabel = (code: string): string => {
+  const tag = capabilityCodeMap.value.get(code.trim().toUpperCase())
+  return tag ? formatTag(tag.name, locale.value) : code
+}
+
+const aiDecisionMeta = computed<{ type: 'success' | 'warning' | 'info'; label: string }>(() => {
+  const decision = aiPreview.value?.decision
+  if (decision === 'AUTO_APPLY') {
+    return { type: 'success', label: t('profile.aiDecisionAutoApply') }
+  }
+  if (decision === 'PENDING_CONFIRM') {
+    return { type: 'warning', label: t('profile.aiDecisionPendingConfirm') }
+  }
+  return { type: 'info', label: t('profile.aiDecisionIgnored') }
+})
+
+const canApplyAiPreview = computed(() => {
+  const preview = aiPreview.value
+  return Boolean(
+    preview
+    && !preview.degraded
+    && preview.decision !== 'IGNORED'
+    && preview.domainCode
+    && preview.capabilityCodes.length > 0
+  )
+})
 // 构建名称→标签的映射，优先从 bootstrap capabilities，
 // 回退到 domainMappings 中的子能力，确保推荐标签也能映射到 ID
 const capabilityNameMap = computed(() => {
@@ -138,11 +223,13 @@ const form = reactive({
   awardsHistory: [] as string[]
 })
 
-const applyTagProfile = (user: any) => {
+const applyTagProfile = (user: any, preserveManualSkills = false) => {
   const tagProfile = user?.tagProfile
   if (!tagProfile) return
 
-  form.skillTags = (tagProfile.selectedCapabilities || []).map((tag: TagLite) => tag.name)
+  if (!preserveManualSkills) {
+    form.skillTags = (tagProfile.selectedCapabilities || []).map((tag: TagLite) => tag.name)
+  }
   form.recommendedTags = (tagProfile.recommendedCapabilities || []).map((tag: TagLite) => tag.name)
   form.verifiedTags = (tagProfile.verifiedCapabilityIds || [])
     .map((id: number) => capabilityMap.value.get(id)?.name?.toLowerCase())
@@ -299,6 +386,70 @@ const handleRemoveTag = (tag: string) => {
   form.skillTags = form.skillTags.filter(t => t.trim().toLowerCase() !== tag.trim().toLowerCase())
 }
 
+const handleAiClassifyPreview = async () => {
+  const effectiveText = (aiClassifyText.value || form.introduction || '').trim()
+  if (!effectiveText) {
+    ElMessage.warning(t('profile.aiClassifyEmptyText'))
+    return
+  }
+
+  aiClassifying.value = true
+  try {
+    const res = await autoClassifyTags({
+      text: effectiveText,
+      contextType: 'USER_PROFILE'
+    })
+    aiPreview.value = res
+    aiPreviewText.value = effectiveText
+  } catch (error: any) {
+    console.error('AI tag auto-classify preview failed:', error)
+    ElMessage.error(error?.response?.data?.message || error?.message || t('profile.aiClassifyFailed'))
+  } finally {
+    aiClassifying.value = false
+  }
+}
+
+const handleAiClassifyApply = async () => {
+  if (!canApplyAiPreview.value || !aiPreview.value || !aiPreviewText.value) {
+    return
+  }
+
+  aiApplying.value = true
+  try {
+    const res = await applyAutoClassifyTags({
+      text: aiPreviewText.value,
+      contextType: 'USER_PROFILE',
+      targetId: form.uid || undefined,
+      confirmed: aiPreview.value.decision === 'PENDING_CONFIRM'
+    })
+    if (res.applied) {
+      const updatedUser = await authStore.fetchProfile()
+      applyTagProfile(updatedUser, true)
+      if (canSeeRecommendations.value) {
+        await fetchRecommendedCompetitions()
+      }
+      aiPreview.value = null
+      aiPreviewText.value = ''
+      ElMessage.success(t('profile.aiClassifyApplied'))
+    } else if (res.degraded) {
+      aiPreview.value = res
+    } else {
+      aiPreview.value = res
+      ElMessage.info(t('profile.aiClassifyNotApplied'))
+    }
+  } catch (error: any) {
+    console.error('AI tag auto-classify apply failed:', error)
+    ElMessage.error(error?.response?.data?.message || error?.message || t('profile.aiClassifyFailed'))
+  } finally {
+    aiApplying.value = false
+  }
+}
+
+const clearAiPreview = () => {
+  aiPreview.value = null
+  aiPreviewText.value = ''
+}
+
 const rules = computed(() => ({
   email: [
     { required: true, message: t('recruitment.fillRequired'), trigger: 'blur' },
@@ -310,10 +461,12 @@ onMounted(async () => {
   try {
     try {
       const bootstrap = await getTagBootstrap()
+      domainOptions.value = bootstrap.domains || []
       capabilityOptions.value = bootstrap.capabilities || []
       domainMappings.value = bootstrap.domainMappings || []
     } catch (bootstrapError) {
       console.error('Failed to fetch tag bootstrap:', bootstrapError)
+      domainOptions.value = []
       capabilityOptions.value = []
       domainMappings.value = []
     }
@@ -724,6 +877,122 @@ const handleFileChange = async (event: Event) => {
                                         :disabled="!isOwnProfile"
                                         :max-collapse-tags="3"
                                     />
+
+                                    <!-- AI 智能标签归类 -->
+                                    <div
+                                        v-if="isOwnProfile"
+                                        class="rounded-xl border border-[var(--ui-border)] bg-[var(--ui-surface-soft)] p-4 space-y-3"
+                                    >
+                                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                            <div class="flex items-start gap-2.5 min-w-0">
+                                                <div class="flex-shrink-0 flex h-8 w-8 items-center justify-center rounded-lg bg-primary-600/10 text-primary-600">
+                                                    <el-icon :size="16"><MagicStick /></el-icon>
+                                                </div>
+                                                <div class="min-w-0">
+                                                    <div class="text-xs font-bold text-[var(--ui-text)]">{{ t('profile.aiClassifyTitle') }}</div>
+                                                    <div class="text-[11px] text-[var(--ui-text-soft)] leading-relaxed mt-0.5">{{ t('profile.aiClassifySubtitle') }}</div>
+                                                </div>
+                                            </div>
+                                            <el-button
+                                                size="small"
+                                                type="primary"
+                                                plain
+                                                :icon="MagicStick"
+                                                :loading="aiClassifying"
+                                                class="shrink-0"
+                                                @click="handleAiClassifyPreview"
+                                            >
+                                                {{ t('profile.aiClassifyAction') }}
+                                            </el-button>
+                                        </div>
+
+                                        <el-input
+                                            v-model="aiClassifyText"
+                                            type="textarea"
+                                            :rows="2"
+                                            :placeholder="t('profile.aiClassifyInputPlaceholder')"
+                                        />
+
+                                        <div
+                                            v-if="aiPreview"
+                                            class="rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface-strong)] p-3.5 space-y-3"
+                                        >
+                                            <template v-if="aiPreview.degraded">
+                                                <el-alert
+                                                    type="warning"
+                                                    :closable="false"
+                                                    show-icon
+                                                    :title="t('profile.aiClassifyDegradedTitle')"
+                                                    :description="t('profile.aiClassifyDegradedDesc')"
+                                                />
+                                                <div class="flex justify-end">
+                                                    <el-button size="small" text @click="clearAiPreview">{{ t('profile.aiClassifyDismissBtn') }}</el-button>
+                                                </div>
+                                            </template>
+                                            <template v-else>
+                                                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ui-border)] pb-2.5">
+                                                    <div class="flex flex-wrap items-center gap-2">
+                                                        <span class="text-xs font-medium text-[var(--ui-text-soft)]">{{ t('profile.aiClassifyDecision') }}:</span>
+                                                        <el-tag size="small" :type="aiDecisionMeta.type" effect="light" round>
+                                                            {{ aiDecisionMeta.label }}
+                                                        </el-tag>
+                                                    </div>
+                                                    <div class="text-xs font-semibold text-primary-600">
+                                                        {{ t('profile.aiClassifyConfidence') }}: {{ Math.round(aiPreview.confidence * 100) }}%
+                                                    </div>
+                                                </div>
+
+                                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                                                    <div>
+                                                        <div class="text-[11px] font-medium text-[var(--ui-text-soft)] mb-1">{{ t('profile.aiClassifyDomain') }}</div>
+                                                        <div class="flex flex-wrap items-center gap-1.5">
+                                                            <el-tag size="small" type="primary" effect="light">
+                                                                {{ resolveDomainLabel(aiPreview.domainCode) }}
+                                                            </el-tag>
+                                                            <span v-if="aiPreview.domainCode" class="text-[10px] text-[var(--ui-text-soft)] font-mono">{{ aiPreview.domainCode }}</span>
+                                                        </div>
+                                                    </div>
+                                                    <div>
+                                                        <div class="text-[11px] font-medium text-[var(--ui-text-soft)] mb-1">{{ t('profile.aiClassifyCapabilities') }}</div>
+                                                        <div v-if="aiPreview.capabilityCodes.length > 0" class="flex flex-wrap gap-1.5">
+                                                            <el-tag
+                                                                v-for="capCode in aiPreview.capabilityCodes"
+                                                                :key="capCode"
+                                                                size="small"
+                                                                type="success"
+                                                                effect="plain"
+                                                            >
+                                                                {{ resolveCapabilityLabel(capCode) }}
+                                                            </el-tag>
+                                                        </div>
+                                                        <span v-else class="text-[11px] text-[var(--ui-text-soft)]">{{ t('profile.aiClassifyNoCapabilities') }}</span>
+                                                    </div>
+                                                </div>
+
+                                                <div v-if="aiPreview.reason" class="text-xs text-[var(--ui-text-muted)] bg-[var(--ui-surface-soft)] rounded-md px-3 py-2">
+                                                    <span class="font-semibold text-[var(--ui-text)] mr-1">{{ t('profile.aiClassifyReason') }}:</span>
+                                                    <span>{{ aiPreview.reason }}</span>
+                                                </div>
+
+                                                <div v-if="!canApplyAiPreview" class="text-[11px] text-amber-600 dark:text-amber-400">
+                                                    {{ t('profile.aiClassifyIgnoredHint') }}
+                                                </div>
+
+                                                <div class="flex items-center justify-end gap-2 pt-1">
+                                                    <el-button size="small" text @click="clearAiPreview">{{ t('profile.aiClassifyDismissBtn') }}</el-button>
+                                                    <el-button
+                                                        size="small"
+                                                        type="primary"
+                                                        :loading="aiApplying"
+                                                        :disabled="!canApplyAiPreview"
+                                                        @click="handleAiClassifyApply"
+                                                    >
+                                                        {{ t('profile.aiClassifyApplyBtn') }}
+                                                    </el-button>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </div>
                                     
                                     <!-- Read-only tags view for public profile -->
                                     <div v-else class="flex flex-wrap gap-2">

@@ -45,6 +45,35 @@ export interface TagRequest {
   sortOrder?: number
 }
 
+export type TagClassifyContextType = 'USER_PROFILE' | 'COMPETITION' | 'WORK'
+
+export type TagClassifyDecision = 'AUTO_APPLY' | 'PENDING_CONFIRM' | 'IGNORED'
+
+export interface TagAutoClassifyRequest {
+  text: string
+  contextType: TagClassifyContextType
+}
+
+export interface TagAutoClassifyResponse {
+  domainCode: string | null
+  capabilityCodes: string[]
+  confidence: number
+  reason: string
+  decision: TagClassifyDecision
+  degraded: boolean
+}
+
+export interface TagAutoClassifyApplyRequest extends TagAutoClassifyRequest {
+  targetId?: string
+  confirmed?: boolean
+}
+
+export interface TagAutoClassifyApplyResponse extends TagAutoClassifyResponse {
+  applied: boolean
+  source: string | null
+  targetId: string | null
+}
+
 interface LegacyExpertTagResponse {
   id: number
   name: string
@@ -190,5 +219,21 @@ export const deleteTag = (id: number) => {
   return request({
     url: `/admin/tags/${id}`,
     method: 'delete'
+  })
+}
+
+export const autoClassifyTags = (data: TagAutoClassifyRequest) => {
+  return request<any, TagAutoClassifyResponse>({
+    url: '/tags/auto-classify',
+    method: 'post',
+    data
+  })
+}
+
+export const applyAutoClassifyTags = (data: TagAutoClassifyApplyRequest) => {
+  return request<any, TagAutoClassifyApplyResponse>({
+    url: '/tags/auto-classify/apply',
+    method: 'post',
+    data
   })
 }

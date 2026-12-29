@@ -1,5 +1,6 @@
 package com.example.subject_competition_management_system.service;
 
+import com.example.subject_competition_management_system.config.RedisConfig;
 import com.example.subject_competition_management_system.dto.tag.DomainCapabilitiesUpdateRequest;
 import com.example.subject_competition_management_system.dto.tag.DomainWithCapabilitiesDto;
 import com.example.subject_competition_management_system.dto.tag.ProfileTagsUpdateRequest;
@@ -19,6 +20,8 @@ import com.example.subject_competition_management_system.repository.UserProfileR
 import com.example.subject_competition_management_system.repository.UserRepository;
 import com.example.subject_competition_management_system.repository.UserTagFactRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -134,6 +137,11 @@ public class UnifiedTagService {
     }
 
     @Transactional
+    @Caching(evict = {
+            @CacheEvict(cacheNames = RedisConfig.CACHE_REC_TEAMMATES, allEntries = true),
+            @CacheEvict(cacheNames = RedisConfig.CACHE_REC_ADVISORS, allEntries = true),
+            @CacheEvict(cacheNames = RedisConfig.CACHE_REC_COMPETITIONS, allEntries = true)
+    })
     public UserTagProfileDto updateProfileTags(String userId, ProfileTagsUpdateRequest request) {
         User user = userRepository.findByUid(userId)
                 .orElseThrow(() -> new RuntimeException("用户不存在"));

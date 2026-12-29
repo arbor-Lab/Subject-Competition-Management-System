@@ -1,5 +1,6 @@
 package com.example.subject_competition_management_system.service;
 
+import com.example.subject_competition_management_system.config.RedisConfig;
 import com.example.subject_competition_management_system.config.TagAutoClassifyProperties;
 import com.example.subject_competition_management_system.dto.tag.TagAutoClassifyApplyRequest;
 import com.example.subject_competition_management_system.dto.tag.TagAutoClassifyApplyResponse;
@@ -25,6 +26,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,6 +60,7 @@ public class TagAutoClassifyService {
     private final CompetitionRepository competitionRepository;
     private final WorkRepository workRepository;
     private final TeamMemberRepository teamMemberRepository;
+    private CacheManager cacheManager;
 
     public TagAutoClassifyService(TagRepository tagRepository,
                                   LlmClient llmClient,
@@ -75,6 +80,11 @@ public class TagAutoClassifyService {
         this.competitionRepository = competitionRepository;
         this.workRepository = workRepository;
         this.teamMemberRepository = teamMemberRepository;
+    }
+
+    @Autowired(required = false)
+    public void setCacheManager(CacheManager cacheManager) {
+        this.cacheManager = cacheManager;
     }
 
     @Transactional(readOnly = true)
@@ -129,6 +139,9 @@ public class TagAutoClassifyService {
                 .collect(Collectors.toList());
 
         boolean applied = persistClassification(target, domainTag, capabilityTags, suggestion.getConfidence());
+        if (applied) {
+            evictCachesAfterApply(target.contextType());
+        }
 
         return TagAutoClassifyApplyResponse.from(
                 suggestion,
@@ -529,6 +542,35 @@ public class TagAutoClassifyService {
         work.setTagConfidence(confidence);
         workRepository.save(work);
         return true;
+    }
+
+    private void evictCachesAfterApply(TagClassifyContextType contextType) {
+        if (cacheManager == null || contextType == null) {
+            return;
+        }
+        switch (contextType) {
+            case USER_PROFILE -> {
+                evictCache(RedisConfig.CACHE_REC_TEAMMATES);
+                evictCache(RedisConfig.CACHE_REC_ADVISORS);
+                evictCache(RedisConfig.CACHE_REC_COMPETITIONS);
+            }
+            case COMPETITION -> {
+                evictCache(RedisConfig.CACHE_COMPETITIONS);
+                evictCache(RedisConfig.CACHE_ACTIVE_COMPETITIONS);
+                evictCache(RedisConfig.CACHE_REC_COMPETITIONS);
+                evictCache(RedisConfig.CACHE_REC_ADVISORS);
+            }
+            case WORK -> {
+                // 作品实体当前未接入读缓存，无需额外清理。
+            }
+        }
+    }
+
+    private void evictCache(String cacheName) {
+        Cache cache = cacheManager.getCache(cacheName);
+        if (cache != null) {
+            cache.clear();
+        }
     }
 
     private Long parsePositiveLongId(String rawId, String label) {
