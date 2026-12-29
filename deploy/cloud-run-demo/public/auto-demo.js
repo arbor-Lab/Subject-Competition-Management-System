@@ -615,7 +615,6 @@ export function renderAutomatedDemoView(auto, { t, esc }) {
           <button class="btn btn-sm" id="inspectAutoComp">🏆 ${t('前往竞赛广场查看本次演练竞赛', 'Inspect in Competitions')}</button>
           <button class="btn btn-sm" id="inspectAutoTeams">👥 ${t('前往队伍管理查看成团状态', 'Inspect in Teams')}</button>
           <button class="btn btn-sm" id="inspectAutoDashboard">📈 ${t('切换管理员查看数据看板', 'Inspect Admin Dashboard')}</button>
-          <button class="btn btn-primary btn-sm" id="inspectAiTagClassify">✦ ${t('体验 AI 智能标签归类（个人画像）', 'Try AI Tag Auto-Classify (/profile)')}</button>
         </div>
       </section>
     ` : ''}

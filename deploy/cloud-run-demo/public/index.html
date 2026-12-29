@@ -3,8 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SCMS 学科竞赛管理系统 · 演示模式 / 自动化演示</title>
+    <title>SCMS 学科竞赛管理系统</title>
     <link rel="icon" type="image/svg+xml" href="/scms-icon.svg" />
+    <script>
+      try {
+        if (localStorage.getItem('scms_demo_dark') === 'true') {
+          document.documentElement.classList.add('dark')
+        }
+      } catch (e) {}
+    </script>
     <link rel="stylesheet" href="/tokens.css" />
     <link rel="stylesheet" href="/styles.css" />
   </head>

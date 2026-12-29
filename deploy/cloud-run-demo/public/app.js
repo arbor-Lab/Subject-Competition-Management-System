@@ -1,5 +1,4 @@
 // SCMS Online Demo Client (Zero-dependency ESM SPA calling live /api/* demo server)
-import { createAutoDemoState, runAutomatedDemoFlow, renderAutomatedDemoView } from './auto-demo.js'
 
 const DEMO_ROLES = [
   { uid: '2024013001', labelZh: '学生 · 何强', labelEn: 'Student · He Qiang', shortZh: '学生', shortEn: 'Student' },
@@ -23,8 +22,7 @@ const state = {
   dark: localStorage.getItem('scms_demo_dark') === 'true',
   user: null,
   token: null,
-  page: 'auto-demo',
-  autoDemo: createAutoDemoState(),
+  page: 'competitions',
   statusFilter: 'ALL',
   search: '',
   selectedCompId: null,
@@ -38,12 +36,6 @@ const state = {
   teamApps: {},
   profile: null,
   tagBootstrap: null,
-  autoClassifyInput: '',
-  autoClassifyResult: null,
-  autoClassifyPreviewText: '',
-  autoClassifyLoading: false,
-  autoClassifyApplying: false,
-  autoClassifyLastApplied: null,
   contacts: [],
   activeContact: null,
   messages: [],
@@ -65,14 +57,17 @@ const state = {
   toast: ''
 }
 
+let shellMeta = { uid: null, lang: null, mounted: false }
+let navRequestId = 0
+
 let toastTimer = null
 function showToast(msg) {
   state.toast = msg
-  render()
+  updateToastOnly()
   clearTimeout(toastTimer)
   toastTimer = setTimeout(() => {
     state.toast = ''
-    render()
+    updateToastOnly()
   }, 2600)
 }
 
@@ -112,13 +107,12 @@ async function signInDemo(uid, silent = false, targetPage = null) {
   state.page = targetPage || 'competitions'
   state.selectedCompId = null
   state.teammateRecs = null
-  state.autoClassifyResult = null
-  state.autoClassifyPreviewText = ''
-  state.autoClassifyLastApplied = null
+  state.aiOpen = false
+  state.modal = null
   await loadCommonData()
-  await loadPageData()
+  await loadPageData(state.page)
+  render(true)
   if (!silent) showToast(t(`已切换为：${res.name || res.nickname}`, `Signed in as ${res.name || res.nickname}`))
-  render()
 }
 
 async function loadCommonData() {
@@ -130,11 +124,9 @@ async function loadCommonData() {
   state.tagBootstrap = tagBoot
 }
 
-async function loadPageData() {
+async function loadPageData(page = state.page) {
   if (!state.user) return
-  if (state.page === 'auto-demo') {
-    return
-  } else if (state.page === 'competitions') {
+  if (page === 'competitions') {
     const q = new URLSearchParams({ page: '0', size: '20' })
     if (state.statusFilter !== 'ALL') q.set('status', state.statusFilter)
     if (state.search.trim()) q.set('keyword', state.search.trim())
@@ -146,9 +138,9 @@ async function loadPageData() {
     state.competitions = compPage.content || []
     state.recommendedCompetitions = Array.isArray(recComps) ? recComps : []
     state.reservations = new Set(Array.isArray(resIds) ? resIds : [])
-  } else if (state.page === 'recruitments') {
+  } else if (page === 'recruitments') {
     state.recruitments = await api('/recruitments')
-  } else if (state.page === 'teams') {
+  } else if (page === 'teams') {
     state.teams = hasRole('ROLE_ADMIN', 'ROLE_DEPT_ADMIN')
       ? await api('/teams/all')
       : await api('/teams/my?includeEnded=true')
@@ -157,13 +149,13 @@ async function loadPageData() {
       apps[tm.id] = await api(`/teams/${tm.id}/applications`).catch(() => [])
     }
     state.teamApps = apps
-  } else if (state.page === 'chat') {
+  } else if (page === 'chat') {
     state.contacts = await api('/chat/contacts')
     if (!state.activeContact && state.contacts.length) state.activeContact = state.contacts[0]
     if (state.activeContact) await loadChatMessages(state.activeContact)
-  } else if (state.page === 'profile') {
+  } else if (page === 'profile') {
     state.profile = await api('/users/me')
-  } else if (state.page === 'review') {
+  } else if (page === 'review') {
     state.reviewComps = await api('/experts/match/me')
     const cid = state.activeReviewCompId || state.reviewComps[0]?.id || 100
     state.activeReviewCompId = cid
@@ -173,11 +165,11 @@ async function loadPageData() {
     ])
     state.reviewWorks = Array.isArray(works) ? works : []
     state.reviewTemplate = tpl
-  } else if (state.page === 'appeals') {
+  } else if (page === 'appeals') {
     state.appeals = hasRole('ROLE_ADMIN', 'ROLE_DEPT_ADMIN')
       ? await api('/appeals')
       : await api('/appeals/assigned')
-  } else if (state.page === 'dashboard') {
+  } else if (page === 'dashboard') {
     const [ov, ch, ins, usersPage] = await Promise.all([
       api('/statistics/overview'),
       api('/statistics/charts'),
@@ -201,12 +193,11 @@ async function loadChatMessages(contact) {
 
 function getNavItems() {
   const items = [
-    { id: 'auto-demo', label: t('自动化业务流演示', 'Automated Demo'), icon: '▶' },
     { id: 'competitions', label: t('竞赛广场', 'Competitions'), icon: '🏆' },
     { id: 'recruitments', label: t('招募广场', 'Recruitments'), icon: '🧩' },
     { id: 'teams', label: t('队伍管理', 'Teams'), icon: '👥' },
     { id: 'chat', label: t('站内消息', 'Messages'), icon: '💬' },
-    { id: 'profile', label: t('能力画像 · AI 归类', 'Profile · AI Tags'), icon: '✦' }
+    { id: 'profile', label: t('能力画像', 'Ability Profile'), icon: '📊' }
   ]
   if (hasRole('ROLE_TEACHER', 'ROLE_EXPERT')) {
     items.push({ id: 'review', label: t('专家评审中心', 'Review Center'), icon: '✅' })
@@ -219,33 +210,8 @@ function getNavItems() {
   return items
 }
 
-function renderDemoBanner() {
-  return `
-    <div class="demo-banner" data-testid="demo-mode-banner">
-      <div class="demo-banner-left">
-        <span class="demo-pill"><span class="demo-dot"></span>${t('演示模式 / 自动化演示', 'DEMO MODE / AUTO DEMO')}</span>
-        <span>${t(
-          '隔离演示沙盒数据（非真实生产数据，一键重跑重置为干净状态，不污染原程序口径）',
-          'Isolated demo sandbox (not real production data; Replay resets cleanly)'
-        )}</span>
-      </div>
-      <div class="demo-roles">
-        ${state.user ? `<button class="role-chip ${state.page === 'auto-demo' ? 'active' : ''}" id="jumpAutoDemoBanner">▶ ${t('自动化演示', 'Auto Demo')}</button>` : ''}
-        <button class="role-chip role-chip-ai ${state.page === 'profile' ? 'active' : ''}" id="jumpAiClassifyBanner" data-testid="banner-ai-classify-entry">✦ ${t('AI 智能标签归类', 'AI Tag Classify')}</button>
-        <span>${t('切换角色：', 'Role:')}</span>
-        ${DEMO_ROLES.map((r) => `
-          <button class="role-chip ${state.user?.uid === r.uid ? 'active' : ''}" data-switch-uid="${r.uid}">
-            ${t(r.shortZh, r.shortEn)}
-          </button>
-        `).join('')}
-      </div>
-    </div>
-  `
-}
-
 function renderLogin() {
   return `
-    ${renderDemoBanner()}
     <div class="login-page" data-testid="login-page">
       <div class="login-card">
         <div class="login-brand">
@@ -262,13 +228,13 @@ function renderLogin() {
             <label>${t('演示访问口令（演示模式免校验真实密码）', 'Demo Access Pass (no real password required)')}</label>
             <input class="input" id="loginPwd" type="password" value="demo-session" required />
           </div>
-          <button class="btn btn-primary btn-block" type="submit">${t('进入演示系统', 'Enter Demo')}</button>
+          <button class="btn btn-primary btn-block" type="submit">${t('进入系统', 'Sign In')}</button>
         </form>
         <div class="demo-login-panel">
-          <h3>${t('演示模式 · 一键体验不同 RBAC 角色', 'Demo Mode · Quick RBAC Role Sign-In')}</h3>
+          <h3>${t('快捷角色切换', 'Quick Role Sign-In')}</h3>
           <p>${t(
-            '点击下方任意角色免密登录，即可分别体验学生组队推荐、教师/专家回避评审、院系及系统管理员数据治理。',
-            'Click any role below to explore Student recommendations, Teacher/Expert review, or Admin governance.'
+            '点击下方角色直接体验学生组队推荐、教师/专家回避评审、院系及系统管理员数据治理（沙盒演示数据，确定性规则，无真实 LLM 凭据）。',
+            'Select a role to explore Student recommendations, Teacher/Expert review, or Admin governance (sandbox deterministic demo, no live LLM credentials).'
           )}</p>
           <div class="demo-roles">
             ${DEMO_ROLES.map((r) => `
@@ -613,39 +579,6 @@ function buildRadarSvg(facts) {
   `
 }
 
-function resolveDomainName(code) {
-  if (!code) return '-'
-  const found = (state.tagBootstrap?.domains || []).find((d) => d.code === code)
-  return found ? found.name : code
-}
-
-function resolveCapabilityName(code) {
-  if (!code) return '-'
-  const found = (state.tagBootstrap?.capabilities || []).find((c) => c.code === code)
-  return found ? found.name : code
-}
-
-function getDecisionBadgeMeta(decision) {
-  if (decision === 'AUTO_APPLY') {
-    return { cls: 'badge-success', label: t('高置信度 · 可自动应用', 'High confidence · Auto-apply eligible') }
-  }
-  if (decision === 'PENDING_CONFIRM') {
-    return { cls: 'badge-warning', label: t('中置信度 · 需人工确认', 'Medium confidence · Confirmation required') }
-  }
-  return { cls: 'badge-neutral', label: t('低置信度 · 暂不落库', 'Low confidence · Ignored') }
-}
-
-function canApplyPreview(preview) {
-  return Boolean(
-    preview &&
-      !preview.degraded &&
-      preview.decision !== 'IGNORED' &&
-      preview.domainCode &&
-      Array.isArray(preview.capabilityCodes) &&
-      preview.capabilityCodes.length > 0
-  )
-}
-
 function renderProfile() {
   const p = state.profile
   if (!p) return `<div class="card">${t('加载中...', 'Loading...')}</div>`
@@ -658,10 +591,6 @@ function renderProfile() {
       .map((f) => [f.tag.id, f])
   )
   const recommendedCaps = (p.tagProfile?.recommendedCapabilities || []).filter((c) => !selectedIds.has(c.id))
-  const preview = state.autoClassifyResult
-  const previewMeta = preview ? getDecisionBadgeMeta(preview.decision) : null
-  const applyAllowed = canApplyPreview(preview)
-  const lastApplied = state.autoClassifyLastApplied
 
   return `
     <div class="grid-2">
@@ -679,7 +608,7 @@ function renderProfile() {
         <p style="font-size:13.5px;color:var(--ui-text-muted);line-height:1.6;">${esc(p.introduction)}</p>
         <div style="margin-top:16px;">
           <div style="font-size:12.5px;font-weight:700;margin-bottom:8px;">${t('获奖履历', 'Awards History')}</div>
-          ${(p.awardsHistory || []).map((a) => `<div style="font-size:13px;padding:6px 10px;border-radius:10px;background:var(--ui-surface-soft);margin-bottom:6px;">🏆 ${esc(a)}</div>`).join('') || `<div style="font-size:12.5px;color:var(--ui-text-soft);">${t('暂无获奖记录', 'No awards yet')}</div>`}
+          ${(p.awardsHistory || []).map((a) => `<div style="font-size:13px;padding:8px 12px;border-radius:10px;background:var(--ui-surface-soft);margin-bottom:6px;">🏆 ${esc(a)}</div>`).join('') || `<div style="font-size:12.5px;color:var(--ui-text-soft);">${t('暂无获奖记录', 'No awards yet')}</div>`}
         </div>
         <div style="margin-top:16px;">
           <div style="font-size:12.5px;font-weight:700;margin-bottom:8px;">${t('能力雷达与经验值（XP）', 'Capability Radar & XP')}</div>
@@ -688,128 +617,27 @@ function renderProfile() {
       </div>
 
       <div style="display:flex;flex-direction:column;gap:16px;">
-        <div class="card" id="aiClassifyCard" data-testid="ai-classify-card">
-          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
-            <h3 class="section-title" style="margin:0;">✦ ${t('AI 智能标签归类（预览 → 确认落库）', 'AI Tag Auto-Classification (Preview → Confirm & Apply)')}</h3>
-            <span class="badge badge-warning" data-testid="sandbox-rule-badge">${t('沙盒确定性演示规则 · 非真实 LLM', 'Sandbox Deterministic Demo · No Live LLM')}</span>
-          </div>
-          <p class="section-sub" style="margin-bottom:10px;">${t(
-            '对应 main 最新提交 392e5a79：结合个人简介或补充描述识别所属领域与技能标签，先预览置信度、阈值决策与归类理由，人工确认后调用 POST /api/tags/auto-classify/apply 写入下方「建议补充技能」。因在线沙盒无真实 LLM/DeepSeek API 凭据，本演示使用 ACTIVE 标签目录约束的确定性规则模拟完整闭环。',
-            'Synced with main commit 392e5a79: preview domain, capability tags, confidence, threshold decision & reason, then Confirm & Apply via POST /api/tags/auto-classify/apply. Because this sandbox has no live LLM/DeepSeek credentials, deterministic ACTIVE-catalog rules simulate the full workflow.'
-          )}</p>
-
-          <div class="ai-presets">
-            <span style="font-size:11.5px;color:var(--ui-text-soft);">${t('快捷示例：', 'Samples:')}</span>
-            <button type="button" class="role-chip" data-classify-sample="使用 Python、机器学习与数据分析开发校园竞赛智能体推荐平台">${t('高置信度 · 智能应用', 'High · AI App')}</button>
-            <button type="button" class="role-chip" data-classify-sample="负责产品策划与校园竞赛项目需求梳理">${t('中置信度需确认 · 创意运营', 'Medium · Confirm')}</button>
-            <button type="button" class="role-chip" data-classify-sample="平时喜欢打篮球、看电影和听音乐">${t('低置信度拦截', 'Low · Ignored')}</button>
-          </div>
-
-          <textarea
-            class="textarea"
-            id="classifyInput"
-            data-testid="ai-classify-input"
-            placeholder="${t('可直接留空使用上方个人简介，或输入你的项目/技术方向描述用于识别...', 'Leave blank to use your bio above, or enter project & technical focus...')}"
-          >${esc(state.autoClassifyInput)}</textarea>
-
-          <div style="margin-top:10px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
-            <span style="font-size:11.5px;color:var(--ui-text-soft);">${t('POST /api/tags/auto-classify → POST /api/tags/auto-classify/apply', 'POST /api/tags/auto-classify → apply')}</span>
-            <div style="display:flex;gap:8px;">
-              <button type="button" class="btn btn-sm" id="runAutoClassifyDegraded" data-testid="ai-classify-degraded-btn">${t('体验安全降级', 'Test Degraded')}</button>
-              <button type="button" class="btn btn-primary btn-sm" id="runAutoClassify" data-testid="ai-classify-preview-btn" ${state.autoClassifyLoading ? 'disabled' : ''}>
-                ${state.autoClassifyLoading ? t('识别中...', 'Classifying...') : t('✦ AI 预览归类', '✦ AI Preview')}
-              </button>
-            </div>
-          </div>
-
-          ${preview ? `
-            <div class="ai-preview-box" data-testid="ai-classify-preview">
-              ${preview.degraded ? `
-                <div style="font-weight:700;color:var(--badge-warning-text);margin-bottom:4px;">⚠ ${t('AI 标签归类已降级，不影响手动维护', 'AI classification is currently degraded')}</div>
-                <div style="font-size:12.5px;color:var(--ui-text-muted);line-height:1.55;">${esc(preview.reason)}</div>
-                <div style="margin-top:10px;display:flex;justify-content:flex-end;">
-                  <button type="button" class="btn btn-sm" id="dismissAutoClassify">${t('收起预览', 'Dismiss')}</button>
-                </div>
-              ` : `
-                <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
-                  <span class="badge ${previewMeta.cls}" data-testid="ai-preview-decision">${esc(previewMeta.label)}</span>
-                  <span style="font-weight:700;color:var(--ui-primary);" data-testid="ai-preview-confidence">${t('置信度：', 'Confidence: ')}${Math.round((preview.confidence || 0) * 100)}%</span>
-                </div>
-                <div class="grid-2" style="gap:10px;margin-bottom:10px;">
-                  <div>
-                    <div style="font-size:11.5px;color:var(--ui-text-soft);margin-bottom:4px;">${t('匹配领域', 'Domain')}</div>
-                    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
-                      <span class="badge badge-primary" data-testid="ai-preview-domain">${esc(resolveDomainName(preview.domainCode))}</span>
-                      ${preview.domainCode ? `<code style="font-size:11px;color:var(--ui-text-soft);">${esc(preview.domainCode)}</code>` : ''}
-                    </div>
-                  </div>
-                  <div>
-                    <div style="font-size:11.5px;color:var(--ui-text-soft);margin-bottom:4px;">${t('匹配技能', 'Capabilities')}</div>
-                    <div class="tag-row" style="margin-top:0;" data-testid="ai-preview-capabilities">
-                      ${(preview.capabilityCodes || []).length > 0
-                        ? preview.capabilityCodes.map((cc) => `<span class="tag">${esc(resolveCapabilityName(cc))}</span>`).join('')
-                        : `<span style="font-size:12px;color:var(--ui-text-soft);">${t('未匹配到该领域下的有效技能标签', 'No valid capability tags matched')}</span>`
-                      }
-                    </div>
-                  </div>
-                </div>
-                <div class="ai-reason-box" data-testid="ai-preview-reason">
-                  <strong>${t('归类理由：', 'Reason: ')}</strong>${esc(preview.reason)}
-                </div>
-                ${!applyAllowed ? `
-                  <div style="margin-top:8px;font-size:12px;color:var(--badge-warning-text);">
-                    ${t('当前置信度低于确认阈值或缺少有效技能标签，建议补充更具体的技术/项目描述后重新识别，或直接手动选择。', 'Confidence is below threshold or no valid capabilities matched. Add technical details and retry, or select manually.')}
-                  </div>
-                ` : ''}
-                <div style="margin-top:12px;display:flex;justify-content:flex-end;gap:8px;">
-                  <button type="button" class="btn btn-sm" id="dismissAutoClassify">${t('收起预览', 'Dismiss')}</button>
-                  <button
-                    type="button"
-                    class="btn btn-primary btn-sm"
-                    id="applyAutoClassify"
-                    data-testid="ai-classify-apply-btn"
-                    ${(!applyAllowed || state.autoClassifyApplying) ? 'disabled' : ''}
-                  >
-                    ${state.autoClassifyApplying ? t('应用中...', 'Applying...') : t('确认应用到画像', 'Confirm & Apply')}
-                  </button>
-                </div>
-              `}
-            </div>
-          ` : ''}
-
-          ${lastApplied ? `
-            <div class="ai-applied-box" data-testid="ai-classify-applied-result">
-              <div style="font-weight:700;color:var(--badge-success-text);margin-bottom:4px;">
-                ✓ ${t('已确认应用到内存画像（来源：AI_AUTO · 沙盒确定性演示规则）', 'Applied to sandbox profile (source: AI_AUTO · deterministic demo rule)')}
-              </div>
-              <div style="font-size:12.5px;color:var(--ui-text-muted);line-height:1.55;">
-                ${t('目标用户：', 'Target: ')}<code>${esc(lastApplied.targetId)}</code> ·
-                ${t('领域：', 'Domain: ')}<strong>${esc(resolveDomainName(lastApplied.domainCode))}</strong> ·
-                ${t('技能：', 'Skills: ')}<strong>${esc((lastApplied.capabilityCodes || []).map(resolveCapabilityName).join('、'))}</strong> ·
-                ${t('置信度：', 'Confidence: ')}<strong>${Math.round((lastApplied.confidence || 0) * 100)}%</strong>
-              </div>
-              <div style="font-size:12px;color:var(--ui-text-soft);margin-top:4px;">
-                ${t('可在下方「建议补充技能」中一键点击加入「已选能力标签」，或直接管理已选标签。', 'Click any suggested skill below to promote it into your Selected Capabilities.')}
-              </div>
-            </div>
-          ` : ''}
-        </div>
-
         <div class="card">
           <h3 class="section-title" style="margin-bottom:6px;">${t('我的能力标签目录（点击切换并保存）', 'Capability Tags (Click to toggle)')}</h3>
-          <p class="section-sub" style="margin-bottom:12px;">${t('调用 PUT /api/users/me/profile-tags 实时更新内存画像', 'Updates via PUT /api/users/me/profile-tags')}</p>
+          <p class="section-sub" style="margin-bottom:12px;">${t('点击即可实时更新能力画像标签与雷达维度', 'Click any tag to update your capability profile')}</p>
           <div class="tag-row" data-testid="selected-capabilities-list">
             ${caps.map((c) => `
-              <button class="tab ${selectedIds.has(c.id) ? 'active' : ''}" data-toggle-cap="${c.id}" style="padding:5px 11px;font-size:12px;">
+              <button class="tab ${selectedIds.has(c.id) ? 'active' : ''}" data-toggle-cap="${c.id}" style="padding:6px 12px;font-size:12.5px;">
                 ${selectedIds.has(c.id) ? '✓ ' : '+ '}${esc(c.name)}
               </button>
             `).join('')}
           </div>
 
           <div class="suggested-skills-block" data-testid="suggested-skills-section">
-            <div style="font-size:12.5px;font-weight:700;margin-bottom:8px;">
-              ✦ ${t('建议补充技能（含 AI 归类落库结果，点击一键加入已选）', 'Suggested Skills (includes AI-applied tags — click to add)')}
+            <div style="font-size:13px;font-weight:600;margin-bottom:4px;">
+              ${t('建议补充技能', 'Suggested Skills')}
             </div>
+            <p class="section-sub" style="margin:0 0 10px;">
+              ${t(
+                '点击可一键加入已选标签；由沙盒确定性演示规则自动归类注入（无真实 LLM 凭据，仅演示数据）',
+                'Click to add to selected tags; auto-populated via sandbox deterministic demo rules (no live LLM credentials)'
+              )}
+            </p>
             <div class="tag-row" style="margin-top:0;">
               ${recommendedCaps.length > 0 ? recommendedCaps.map((c) => {
                 const aiFact = aiFactsByCapId.get(c.id)
@@ -819,9 +647,9 @@ function renderProfile() {
                     class="tab ${aiFact ? 'tab-ai-suggested' : ''}"
                     data-add-suggested-cap="${c.id}"
                     data-testid="suggested-cap-${esc(c.code)}"
-                    style="padding:5px 11px;font-size:12px;"
+                    style="padding:6px 12px;font-size:12.5px;"
                   >
-                    + ${esc(c.name)}${aiFact ? ` · ✦ AI ${Math.round((aiFact.confidence || 0) * 100)}%` : ''}
+                    + ${esc(c.name)}${aiFact ? ` · ${Math.round((aiFact.confidence || 0) * 100)}%` : ''}
                   </button>
                 `
               }).join('') : `<span style="font-size:12px;color:var(--ui-text-soft);">${t('当前建议技能均已加入您的能力画像', 'All suggested skills are already selected')}</span>`}
@@ -1032,24 +860,24 @@ function renderCreateTeamModal() {
   `
 }
 
+function renderPageBody() {
+  if (state.page === 'competitions') return renderCompetitions()
+  if (state.page === 'recruitments') return renderRecruitments()
+  if (state.page === 'teams') return renderTeams()
+  if (state.page === 'chat') return renderChat()
+  if (state.page === 'profile') return renderProfile()
+  if (state.page === 'review') return renderReviewCenter()
+  if (state.page === 'appeals') return renderAppeals()
+  if (state.page === 'dashboard') return renderDashboard()
+  return renderCompetitions()
+}
+
 function renderApp() {
   const navItems = getNavItems()
   const unreadNotifs = state.notifications.filter((n) => !n.read).length
   const currentTitle = navItems.find((n) => n.id === state.page)?.label || t('学科竞赛管理系统', 'SCMS')
 
-  let bodyHtml = ''
-  if (state.page === 'auto-demo') bodyHtml = renderAutomatedDemoView(state.autoDemo, { t, esc })
-  else if (state.page === 'competitions') bodyHtml = renderCompetitions()
-  else if (state.page === 'recruitments') bodyHtml = renderRecruitments()
-  else if (state.page === 'teams') bodyHtml = renderTeams()
-  else if (state.page === 'chat') bodyHtml = renderChat()
-  else if (state.page === 'profile') bodyHtml = renderProfile()
-  else if (state.page === 'review') bodyHtml = renderReviewCenter()
-  else if (state.page === 'appeals') bodyHtml = renderAppeals()
-  else if (state.page === 'dashboard') bodyHtml = renderDashboard()
-
   return `
-    ${renderDemoBanner()}
     <div class="app-shell" data-testid="app-shell">
       <aside class="sidebar">
         <div class="sidebar-logo">
@@ -1066,125 +894,112 @@ function renderApp() {
             </button>
           `).join('')}
         </nav>
-        <div style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.16);font-size:11.5px;opacity:0.85;">
+        <div class="sidebar-footer">
           <button class="nav-item" id="logoutBtn" style="width:100%;">🚪 ${t('退出至登录页', 'Sign Out')}</button>
+          <div class="sandbox-footnote">${t('沙盒确定性演示规则 · 无真实 LLM 凭据', 'Sandbox deterministic demo · No live LLM')}</div>
         </div>
       </aside>
       <div class="main-col">
         <header class="topbar">
-          <h1 class="topbar-title">${esc(currentTitle)}</h1>
+          <h1 class="topbar-title" id="topbarTitle">${esc(currentTitle)}</h1>
           <div class="topbar-actions">
             <div class="search-box">
               <span>🔍</span>
               <input id="globalSearch" value="${esc(state.search)}" placeholder="${t('搜索竞赛名称、标签...', 'Search competitions...')}" />
             </div>
-            <button class="icon-btn" id="themeBtn">${state.dark ? '☀️' : '🌙'}</button>
+            <button class="icon-btn" id="themeBtn" aria-label="Toggle theme">${state.dark ? '☀️' : '🌙'}</button>
             <button class="icon-btn" id="langBtn">${state.lang === 'zh' ? 'EN' : '中'}</button>
-            <button class="icon-btn" id="notifBtn">🔔 ${unreadNotifs > 0 ? `<span class="nav-badge">${unreadNotifs}</span>` : ''}</button>
+            <button class="icon-btn" id="notifBtn">🔔 <span id="notifBadgeHost">${unreadNotifs > 0 ? `<span class="nav-badge">${unreadNotifs}</span>` : ''}</span></button>
             <div class="user-chip">
               <img src="${esc(state.user.avatar)}" alt="" />
               <span>${esc(state.user.name || state.user.nickname)}</span>
             </div>
           </div>
         </header>
-        <main class="content">${bodyHtml}</main>
+        <main class="content" id="mainContent">${renderPageBody()}</main>
       </div>
     </div>
     <button class="ai-fab" id="openAiBtn">✨ ${t('AI 智能助手', 'AI Assistant')}</button>
-    ${renderAiModal()}
-    ${renderCreateTeamModal()}
-    ${state.toast ? `<div class="toast">${esc(state.toast)}</div>` : ''}
+    <div id="modalHost">${renderAiModal()}${renderCreateTeamModal()}</div>
+    <div id="toastHost">${state.toast ? `<div class="toast">${esc(state.toast)}</div>` : ''}</div>
   `
 }
 
-function render() {
+function updateToastOnly() {
+  const host = document.getElementById('toastHost')
+  if (host) {
+    host.innerHTML = state.toast ? `<div class="toast">${esc(state.toast)}</div>` : ''
+  }
+}
+
+function updateModalsOnly() {
+  const host = document.getElementById('modalHost')
+  if (host) {
+    host.innerHTML = `${renderAiModal()}${renderCreateTeamModal()}`
+    bindModalEvents()
+  }
+}
+
+function updateNotifBadgeOnly() {
+  const host = document.getElementById('notifBadgeHost')
+  if (host) {
+    const unreadNotifs = state.notifications.filter((n) => !n.read).length
+    host.innerHTML = unreadNotifs > 0 ? `<span class="nav-badge">${unreadNotifs}</span>` : ''
+  }
+}
+
+function render(forceShell = false) {
   document.documentElement.classList.toggle('dark', state.dark)
   const root = document.getElementById('app')
-  root.innerHTML = state.user ? renderApp() : renderLogin()
-  bindEvents()
-}
 
-function startOrReplayAutoDemo(showResetToast = false) {
-  state.page = 'auto-demo'
-  if (showResetToast) {
-    showToast(t('正在重置演示沙盒并重跑 7 步全流程...', 'Resetting sandbox & replaying all 7 steps...'))
+  if (!state.user) {
+    shellMeta = { uid: null, lang: null, mounted: false }
+    root.innerHTML = renderLogin()
+    bindLoginEvents()
+    return
   }
-  runAutomatedDemoFlow(state.autoDemo, () => {
-    render()
-  })
+
+  const canPatchInPlace =
+    !forceShell &&
+    shellMeta.mounted &&
+    shellMeta.uid === state.user.uid &&
+    shellMeta.lang === state.lang &&
+    Boolean(document.getElementById('mainContent'))
+
+  if (canPatchInPlace) {
+    const navItems = getNavItems()
+    const currentTitle = navItems.find((n) => n.id === state.page)?.label || t('学科竞赛管理系统', 'SCMS')
+    const titleEl = document.getElementById('topbarTitle')
+    if (titleEl && titleEl.textContent !== currentTitle) {
+      titleEl.textContent = currentTitle
+    }
+    const themeBtn = document.getElementById('themeBtn')
+    if (themeBtn) themeBtn.textContent = state.dark ? '☀️' : '🌙'
+
+    document.querySelectorAll('[data-nav]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.nav === state.page)
+    })
+
+    const main = document.getElementById('mainContent')
+    main.innerHTML = renderPageBody()
+    updateNotifBadgeOnly()
+    updateModalsOnly()
+    updateToastOnly()
+    bindContentEvents()
+    return
+  }
+
+  root.innerHTML = renderApp()
+  shellMeta = { uid: state.user.uid, lang: state.lang, mounted: true }
+  bindShellEvents()
+  bindContentEvents()
+  bindModalEvents()
 }
 
-function bindEvents() {
+function bindLoginEvents() {
   document.querySelectorAll('[data-switch-uid]').forEach((btn) => {
     btn.addEventListener('click', () => signInDemo(btn.dataset.switchUid))
   })
-
-  document.getElementById('jumpAutoDemoBanner')?.addEventListener('click', () => {
-    state.page = 'auto-demo'
-    if (window.location.pathname !== '/') {
-      window.history.replaceState(null, '', '/')
-    }
-    render()
-    if (!state.autoDemo.running && !state.autoDemo.completed) {
-      startOrReplayAutoDemo(false)
-    }
-  })
-
-  document.getElementById('jumpAiClassifyBanner')?.addEventListener('click', async () => {
-    if (!state.user) {
-      await signInDemo('2024013001', true, 'profile')
-    } else {
-      state.page = 'profile'
-      await loadPageData()
-      render()
-    }
-    if (window.location.pathname !== '/profile') {
-      window.history.replaceState(null, '', '/profile')
-    }
-    document.getElementById('aiClassifyCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  })
-
-  document.getElementById('inspectAiTagClassify')?.addEventListener('click', async () => {
-    if (!state.user) {
-      await signInDemo('2024013001', true, 'profile')
-    } else {
-      state.page = 'profile'
-      await loadPageData()
-      render()
-    }
-    if (window.location.pathname !== '/profile') {
-      window.history.replaceState(null, '', '/profile')
-    }
-    document.getElementById('aiClassifyCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  })
-
-  document.getElementById('replayAutoDemo')?.addEventListener('click', () => startOrReplayAutoDemo(true))
-  document.getElementById('replayAutoDemoBottom')?.addEventListener('click', () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-    startOrReplayAutoDemo(true)
-  })
-  document.getElementById('toggleAutoSpeed')?.addEventListener('click', () => {
-    state.autoDemo.speed = state.autoDemo.speed === 'fast' ? 'normal' : 'fast'
-    render()
-  })
-  document.getElementById('inspectAutoComp')?.addEventListener('click', async () => {
-    state.page = 'competitions'
-    state.statusFilter = 'ALL'
-    state.search = ''
-    await loadPageData()
-    state.selectedCompId = state.autoDemo.snapshot.competition?.id || null
-    render()
-  })
-  document.getElementById('inspectAutoTeams')?.addEventListener('click', async () => {
-    state.page = 'teams'
-    await loadPageData()
-    render()
-  })
-  document.getElementById('inspectAutoDashboard')?.addEventListener('click', async () => {
-    await signInDemo('1000000001', true, 'dashboard')
-    showToast(t('已切换系统管理员并打开数据看板', 'Switched to Admin Dashboard'))
-  })
-
   const loginForm = document.getElementById('loginForm')
   if (loginForm) {
     loginForm.addEventListener('submit', async (e) => {
@@ -1197,16 +1012,22 @@ function bindEvents() {
       }
     })
   }
+}
 
+function bindShellEvents() {
   document.querySelectorAll('[data-nav]').forEach((btn) => {
     btn.addEventListener('click', async () => {
-      state.page = btn.dataset.nav
+      const nextPage = btn.dataset.nav
+      if (nextPage === state.page && !state.selectedCompId) return
+      const reqId = ++navRequestId
+      const targetPath = nextPage === 'profile' ? '/profile' : '/'
+      await loadPageData(nextPage)
+      if (reqId !== navRequestId) return
+      state.page = nextPage
       state.selectedCompId = null
-      const targetPath = state.page === 'profile' ? '/profile' : '/'
       if (window.location.pathname !== targetPath) {
         window.history.replaceState(null, '', targetPath)
       }
-      await loadPageData()
       render()
     })
   })
@@ -1215,41 +1036,107 @@ function bindEvents() {
     state.user = null
     state.token = null
     sessionStorage.removeItem('scms_demo_uid')
-    render()
+    if (window.location.pathname !== '/') {
+      window.history.replaceState(null, '', '/')
+    }
+    render(true)
   })
 
   document.getElementById('themeBtn')?.addEventListener('click', () => {
     state.dark = !state.dark
     localStorage.setItem('scms_demo_dark', String(state.dark))
-    render()
+    document.documentElement.classList.toggle('dark', state.dark)
+    const themeBtn = document.getElementById('themeBtn')
+    if (themeBtn) themeBtn.textContent = state.dark ? '☀️' : '🌙'
   })
 
   document.getElementById('langBtn')?.addEventListener('click', () => {
     state.lang = state.lang === 'zh' ? 'en' : 'zh'
     localStorage.setItem('scms_demo_lang', state.lang)
-    render()
+    render(true)
   })
 
   document.getElementById('notifBtn')?.addEventListener('click', async () => {
     await api('/notifications/read-all', { method: 'PUT' })
     state.notifications.forEach((n) => (n.read = true))
+    updateNotifBadgeOnly()
     showToast(t('已将当前演示通知全部标为已读', 'All notifications marked read'))
   })
 
   document.getElementById('globalSearch')?.addEventListener('keydown', async (e) => {
     if (e.key === 'Enter') {
       state.search = e.target.value
+      const reqId = ++navRequestId
+      await loadPageData('competitions')
+      if (reqId !== navRequestId) return
       state.page = 'competitions'
       state.selectedCompId = null
-      await loadPageData()
       render()
     }
   })
 
+  document.getElementById('openAiBtn')?.addEventListener('click', () => {
+    state.aiOpen = true
+    updateModalsOnly()
+  })
+}
+
+function bindModalEvents() {
+  document.getElementById('closeModalBtn')?.addEventListener('click', () => {
+    state.modal = null
+    updateModalsOnly()
+  })
+  document.getElementById('modalBackdrop')?.addEventListener('click', () => {
+    state.modal = null
+    updateModalsOnly()
+  })
+  document.getElementById('createTeamForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault()
+    await api('/teams', {
+      method: 'POST',
+      body: {
+        competitionId: state.selectedCompId,
+        name: document.getElementById('newTeamName').value.trim(),
+        slogan: document.getElementById('newTeamSlogan').value.trim()
+      }
+    })
+    state.modal = null
+    await loadPageData('teams')
+    state.page = 'teams'
+    render()
+    showToast(t('队伍创建成功（内存演示数据）', 'Team created in demo memory'))
+  })
+
+  document.getElementById('closeAiBtn')?.addEventListener('click', () => {
+    state.aiOpen = false
+    updateModalsOnly()
+  })
+  document.getElementById('aiBackdrop')?.addEventListener('click', () => {
+    state.aiOpen = false
+    updateModalsOnly()
+  })
+  document.getElementById('aiAnalyzeProfile')?.addEventListener('click', async () => {
+    state.aiReply = await api('/ai-assistant/profile-analysis')
+    updateModalsOnly()
+  })
+  document.getElementById('aiTeamSuggest')?.addEventListener('click', async () => {
+    state.aiReply = await api('/ai-assistant/team-suggestions')
+    updateModalsOnly()
+  })
+  document.getElementById('aiForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault()
+    const message = document.getElementById('aiQuestion').value.trim()
+    if (!message) return
+    state.aiReply = await api('/ai-assistant/chat', { method: 'POST', body: { message, mode: 'CONSULT' } })
+    updateModalsOnly()
+  })
+}
+
+function bindContentEvents() {
   document.querySelectorAll('[data-status]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       state.statusFilter = btn.dataset.status
-      await loadPageData()
+      await loadPageData('competitions')
       render()
     })
   })
@@ -1272,10 +1159,12 @@ function bindEvents() {
       if (state.reservations.has(id)) {
         await api(`/competitions/${id}/reserve`, { method: 'DELETE' })
         state.reservations.delete(id)
+        render()
         showToast(t('已取消竞赛预约提醒', 'Reservation cancelled'))
       } else {
         await api(`/competitions/${id}/reserve`, { method: 'POST' })
         state.reservations.add(id)
+        render()
         showToast(t('预约成功，将在关键节点提醒', 'Competition reserved'))
       }
     })
@@ -1283,30 +1172,7 @@ function bindEvents() {
 
   document.getElementById('openCreateTeamModal')?.addEventListener('click', () => {
     state.modal = 'create-team'
-    render()
-  })
-  document.getElementById('closeModalBtn')?.addEventListener('click', () => {
-    state.modal = null
-    render()
-  })
-  document.getElementById('modalBackdrop')?.addEventListener('click', () => {
-    state.modal = null
-    render()
-  })
-  document.getElementById('createTeamForm')?.addEventListener('submit', async (e) => {
-    e.preventDefault()
-    await api('/teams', {
-      method: 'POST',
-      body: {
-        competitionId: state.selectedCompId,
-        name: document.getElementById('newTeamName').value.trim(),
-        slogan: document.getElementById('newTeamSlogan').value.trim()
-      }
-    })
-    state.modal = null
-    state.page = 'teams'
-    await loadPageData()
-    showToast(t('队伍创建成功（内存演示数据）', 'Team created in demo memory'))
+    updateModalsOnly()
   })
 
   document.querySelectorAll('[data-rec-teammates]').forEach((btn) => {
@@ -1335,7 +1201,8 @@ function bindEvents() {
       const appId = Number(btn.dataset.handleApp)
       const accept = btn.dataset.accept === 'true'
       await api(`/teams/applications/${appId}/handle`, { method: 'POST', body: { accept } })
-      await loadPageData()
+      await loadPageData('teams')
+      render()
       showToast(accept ? t('已通过入队申请', 'Application accepted') : t('已拒绝入队申请', 'Application rejected'))
     })
   })
@@ -1371,6 +1238,7 @@ function bindEvents() {
       else ids.add(id)
       await api('/users/me/profile-tags', { method: 'PUT', body: { selectedCapabilityIds: Array.from(ids) } })
       state.profile = await api('/users/me')
+      render()
       showToast(t('能力标签画像已更新', 'Capability profile updated'))
     })
   })
@@ -1382,101 +1250,15 @@ function bindEvents() {
       ids.add(id)
       await api('/users/me/profile-tags', { method: 'PUT', body: { selectedCapabilityIds: Array.from(ids) } })
       state.profile = await api('/users/me')
+      render()
       showToast(t('已将建议技能加入能力画像', 'Suggested skill added to your profile'))
     })
-  })
-
-  document.getElementById('classifyInput')?.addEventListener('input', (e) => {
-    state.autoClassifyInput = e.target.value
-  })
-
-  document.querySelectorAll('[data-classify-sample]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      state.autoClassifyInput = btn.dataset.classifySample || ''
-      const textarea = document.getElementById('classifyInput')
-      if (textarea) textarea.value = state.autoClassifyInput
-    })
-  })
-
-  document.getElementById('runAutoClassify')?.addEventListener('click', async () => {
-    const raw = (document.getElementById('classifyInput')?.value || '').trim()
-    state.autoClassifyInput = document.getElementById('classifyInput')?.value || ''
-    const effectiveText = raw || (state.profile?.introduction || '').trim()
-    if (!effectiveText) {
-      showToast(t('请先填写个人简介或输入待分析的技能描述', 'Please fill in your bio or enter a description'))
-      return
-    }
-    state.autoClassifyLoading = true
-    render()
-    try {
-      state.autoClassifyResult = await api('/tags/auto-classify', {
-        method: 'POST',
-        body: { text: effectiveText, contextType: 'USER_PROFILE' }
-      })
-      state.autoClassifyPreviewText = effectiveText
-    } catch (err) {
-      showToast(err.message || t('AI 标签归类请求失败', 'AI tag classification failed'))
-    } finally {
-      state.autoClassifyLoading = false
-      render()
-    }
-  })
-
-  document.getElementById('runAutoClassifyDegraded')?.addEventListener('click', async () => {
-    const raw = (document.getElementById('classifyInput')?.value || '').trim()
-    const effectiveText = raw || (state.profile?.introduction || '').trim() || '测试降级'
-    state.autoClassifyResult = await api('/tags/auto-classify', {
-      method: 'POST',
-      body: { text: effectiveText, contextType: 'USER_PROFILE', simulateDegraded: true }
-    })
-    state.autoClassifyPreviewText = effectiveText
-    render()
-  })
-
-  document.getElementById('dismissAutoClassify')?.addEventListener('click', () => {
-    state.autoClassifyResult = null
-    state.autoClassifyPreviewText = ''
-    render()
-  })
-
-  document.getElementById('applyAutoClassify')?.addEventListener('click', async () => {
-    const preview = state.autoClassifyResult
-    const previewText = state.autoClassifyPreviewText
-    if (!canApplyPreview(preview) || !previewText) return
-    state.autoClassifyApplying = true
-    render()
-    try {
-      const res = await api('/tags/auto-classify/apply', {
-        method: 'POST',
-        body: {
-          text: previewText,
-          contextType: 'USER_PROFILE',
-          targetId: state.profile?.uid || undefined,
-          confirmed: preview.decision === 'PENDING_CONFIRM'
-        }
-      })
-      if (res.applied) {
-        state.profile = await api('/users/me')
-        state.autoClassifyLastApplied = res
-        state.autoClassifyResult = null
-        state.autoClassifyPreviewText = ''
-        showToast(t('已应用 AI 归类标签并刷新画像，可在下方建议补充中一键加入已选标签', 'AI classified tags applied and profile refreshed'))
-      } else {
-        state.autoClassifyResult = res
-        showToast(t('本次归类结果未满足落库条件，未修改现有标签', 'Classification did not meet apply conditions'))
-      }
-    } catch (err) {
-      showToast(err.message || t('应用 AI 归类标签失败', 'Failed to apply classified tags'))
-    } finally {
-      state.autoClassifyApplying = false
-      render()
-    }
   })
 
   document.querySelectorAll('[data-review-comp]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       state.activeReviewCompId = Number(btn.dataset.reviewComp)
-      await loadPageData()
+      await loadPageData('review')
       render()
     })
   })
@@ -1491,7 +1273,8 @@ function bindEvents() {
       })
       const comment = form.querySelector('[name="comment"]').value.trim()
       await api('/reviews', { method: 'POST', body: { workId, scores, values: {}, comment } })
-      await loadPageData()
+      await loadPageData('review')
+      render()
       showToast(t('作品评审打分已提交', 'Review submitted'))
     })
   })
@@ -1500,51 +1283,20 @@ function bindEvents() {
     btn.addEventListener('click', async () => {
       const id = Number(btn.dataset.resolveAppeal)
       await api(`/appeals/${id}/handle`, { method: 'POST', body: { status: 'RESOLVED', feedback: '演示模式：已完成二次复核并结案。' } })
-      await loadPageData()
+      await loadPageData('appeals')
+      render()
       showToast(t('申诉已结案', 'Appeal resolved'))
     })
   })
-
-  document.getElementById('openAiBtn')?.addEventListener('click', () => {
-    state.aiOpen = true
-    render()
-  })
-  document.getElementById('closeAiBtn')?.addEventListener('click', () => {
-    state.aiOpen = false
-    render()
-  })
-  document.getElementById('aiBackdrop')?.addEventListener('click', () => {
-    state.aiOpen = false
-    render()
-  })
-  document.getElementById('aiAnalyzeProfile')?.addEventListener('click', async () => {
-    state.aiReply = await api('/ai-assistant/profile-analysis')
-    render()
-  })
-  document.getElementById('aiTeamSuggest')?.addEventListener('click', async () => {
-    state.aiReply = await api('/ai-assistant/team-suggestions')
-    render()
-  })
-  document.getElementById('aiForm')?.addEventListener('submit', async (e) => {
-    e.preventDefault()
-    const message = document.getElementById('aiQuestion').value.trim()
-    if (!message) return
-    state.aiReply = await api('/ai-assistant/chat', { method: 'POST', body: { message, mode: 'CONSULT' } })
-    render()
-  })
 }
 
-// Auto sign-in and immediately start the isolated Automated Demo Flow on first load
-// Direct navigation to /profile opens the Profile & AI Tag Auto-Classification view cleanly.
+// Auto sign-in into the original SCMS home view (Competitions) with server-injected demo & tag data.
 ;(async () => {
   const savedUid = sessionStorage.getItem('scms_demo_uid') || '2024013001'
   const startOnProfile = window.location.pathname === '/profile'
   try {
-    await signInDemo(savedUid, true, startOnProfile ? 'profile' : 'auto-demo')
-    if (!startOnProfile) {
-      startOrReplayAutoDemo(false)
-    }
+    await signInDemo(savedUid, true, startOnProfile ? 'profile' : 'competitions')
   } catch {
-    render()
+    render(true)
   }
 })()

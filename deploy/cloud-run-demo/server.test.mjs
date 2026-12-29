@@ -54,7 +54,7 @@ function invoke(urlPath, { method = 'GET', uid = '2024013001', body } = {}) {
 
 const api = (route, opts = {}) => invoke(`/api${route}`, opts)
 
-test('healthz and /profile SPA route work', async () => {
+test('healthz, /profile SPA route, and boot-time auto-injected demo & tag data work', async () => {
   const health = await invoke('/healthz', { uid: null })
   assert.equal(health.status, 200)
   assert.equal(health.data.status, 'ok')
@@ -64,10 +64,26 @@ test('healthz and /profile SPA route work', async () => {
   assert.equal(profileHtml.status, 200)
   assert.match(profileHtml.raw, /SCMS/)
   assert.match(profileHtml.raw, /app\.js/)
+
+  // Verify boot-time auto-injection populated both competition lifecycle data and AI_AUTO tag suggestions
+  const comps = await api('/competitions?page=0&size=20', { uid: '2024013001' })
+  assert.equal(comps.status, 200)
+  assert.equal(comps.data.content.length, 5)
+  assert.ok(comps.data.content.some((c) => c.id === 104 && c.status === 'RESULT_ANNOUNCED'))
+
+  const me = await api('/users/me', { uid: '2024013001' })
+  assert.equal(me.status, 200)
+  const aiFacts = me.data.tagProfile.facts.filter((f) => f.source === 'AI_AUTO')
+  assert.ok(aiFacts.length >= 2, 'boot-time auto-injection must populate AI_AUTO tag facts')
+  assert.ok(aiFacts.every((f) => f.selected === false), 'AI_AUTO facts must stay unselected until user promotes them')
+  assert.ok(
+    me.data.tagProfile.recommendedCapabilities.some((c) => c.code === 'MACHINE_LEARNING'),
+    'auto-injected AI_AUTO capability tags must surface in recommendedCapabilities'
+  )
 })
 
 test('AUTO_APPLY preview -> apply persists AI_AUTO facts and refreshes recommendedCapabilities without overwriting selected tags', async () => {
-  await api('/demo/automation/reset', { method: 'POST', uid: '1000000001' })
+  await api('/demo/automation/reset', { method: 'POST', uid: '1000000001', body: { skipAutoInject: true } })
 
   const before = await api('/users/me', { uid: '2024013001' })
   assert.equal(before.status, 200)
@@ -128,7 +144,7 @@ test('AUTO_APPLY preview -> apply persists AI_AUTO facts and refreshes recommend
 })
 
 test('PENDING_CONFIRM requires confirmed=true before persisting', async () => {
-  await api('/demo/automation/reset', { method: 'POST', uid: '1000000001' })
+  await api('/demo/automation/reset', { method: 'POST', uid: '1000000001', body: { skipAutoInject: true } })
   const text = '负责产品策划与校园竞赛项目需求梳理'
 
   const preview = await api('/tags/auto-classify', {
@@ -164,7 +180,7 @@ test('PENDING_CONFIRM requires confirmed=true before persisting', async () => {
 })
 
 test('IGNORED and degraded classifications never persist', async () => {
-  await api('/demo/automation/reset', { method: 'POST', uid: '1000000001' })
+  await api('/demo/automation/reset', { method: 'POST', uid: '1000000001', body: { skipAutoInject: true } })
 
   const ignoredPreview = await api('/tags/auto-classify', {
     method: 'POST',
@@ -218,7 +234,7 @@ test('strict single-domain capability filtering prevents cross-domain leakage', 
 })
 
 test('USER_PROFILE and COMPETITION apply enforce ownership & role authorization', async () => {
-  await api('/demo/automation/reset', { method: 'POST', uid: '1000000001' })
+  await api('/demo/automation/reset', { method: 'POST', uid: '1000000001', body: { skipAutoInject: true } })
 
   const studentForbidden = await api('/tags/auto-classify/apply', {
     method: 'POST',
@@ -259,7 +275,7 @@ test('USER_PROFILE and COMPETITION apply enforce ownership & role authorization'
 })
 
 test('7-step automated demo backend flow and clean reset remain intact', async () => {
-  const reset = await api('/demo/automation/reset', { method: 'POST', uid: '1000000002' })
+  const reset = await api('/demo/automation/reset', { method: 'POST', uid: '1000000002', body: { skipAutoInject: true } })
   assert.equal(reset.status, 200)
   assert.equal(reset.data.baselineCounts.competitions, 4)
 

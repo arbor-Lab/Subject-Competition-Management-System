@@ -11,6 +11,7 @@ const PORT = Number(process.env.PORT) || 8080
 
 let state = createInitialDemoState()
 let automationResetCount = 0
+let autoInjectSummary = null
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -353,6 +354,189 @@ function canOperatorModifyUserProfile(viewer, targetUser) {
   return false
 }
 
+// Automatically seed a complete lifecycle competition + deterministic ACTIVE-catalog
+// tag classification facts on boot/reset so the original UI displays populated data
+// immediately without any extra demo banners or manual preview/confirm cards.
+function injectAutomatedDemoData(targetState) {
+  const timestamp = nowIso()
+
+  // 1. Auto-inject a completed full-lifecycle competition (id=104) with team, recruitment,
+  //    work, conflict-free dual expert reviews, and announced 1st-prize award.
+  if (!targetState.competitions.some((c) => c.id === 104)) {
+    targetState.competitions.unshift({
+      id: 104,
+      title: '2026年校园智能创新挑战赛',
+      coverUrl: 'https://picsum.photos/seed/comp104/900/420',
+      coverImage: 'https://picsum.photos/seed/comp104/900/420',
+      type: '学科竞赛',
+      level: '校级',
+      hostUnit: '计算机学院竞赛委员会',
+      description: '面向校园智能应用、数据分析与全栈协同落地的综合创新挑战赛，涵盖组队招募、作品提交、利益冲突回避评审与成绩公示。',
+      rules: '2-5 人跨专业组队，提交可运行系统与分析报告，由无利益冲突专家双盲加权打分。',
+      status: 'RESULT_ANNOUNCED',
+      createdBy: '1000000002',
+      departmentId: 1,
+      departmentName: '计算机学院',
+      regStartTime: '2026-03-01T08:00:00',
+      regEndTime: '2026-03-20T23:59:59',
+      compStartTime: '2026-03-22T08:00:00',
+      compEndTime: '2026-04-05T23:59:59',
+      reviewStartTime: '2026-04-06T08:00:00',
+      reviewEndTime: '2026-04-12T23:59:59',
+      conclusionTime: '2026-04-15T18:00:00',
+      createTime: '2026-02-26T10:00:00',
+      maxParticipants: 5,
+      minTeamMembers: 2,
+      scoringParams: [
+        { name: '创新性', weight: 0.4, description: '方案创新度与技术前瞻性' },
+        { name: '工程实现', weight: 0.35, description: '系统完整度与代码质量' },
+        { name: '团队协同', weight: 0.25, description: '分工协作与文档交付质量' }
+      ],
+      awardParams: [
+        { name: '一等奖', count: 1, description: '综合得分最高队伍' },
+        { name: '二等奖', count: 1, description: '综合表现优异队伍' }
+      ],
+      tags: ['智能应用', '软件开发', '机器学习', '数据分析'],
+      expertTags: ['智能应用', '软件开发'],
+      domainIds: [1, 2],
+      capabilityTagIds: [3, 9, 10, 4, 5]
+    })
+
+    if (!targetState.reservations.some((r) => r.userId === '2024013001' && r.competitionId === 104)) {
+      targetState.reservations.push({ userId: '2024013001', competitionId: 104 })
+    }
+
+    targetState.teams.unshift({
+      id: 530,
+      competitionId: 104,
+      name: '极光智创队',
+      slogan: '后端架构 + 前端交互 + AI 数据分析协同落地',
+      status: 'ENDED',
+      award: '一等奖',
+      score: 94.0,
+      isRecruiting: false,
+      chatGroupId: null,
+      members: [
+        { uid: '2024013001', role: 'CAPTAIN' },
+        { uid: '2024013002', role: 'MEMBER' },
+        { uid: '2000000001', role: 'ADVISOR' }
+      ]
+    })
+
+    targetState.works.unshift({
+      id: 1010,
+      teamId: 530,
+      competitionId: 104,
+      title: '校园智能体与数据分析竞赛协同平台',
+      description: '基于 Python、机器学习与数据分析实现竞赛智能推荐、技能缺口补位与标签自动归类。',
+      fileUrl: '/files/work/aurora-ai-platform.zip',
+      status: 'REVIEWED',
+      score: 94.0,
+      feedback: '架构完整，规则与模型协同设计清晰。',
+      domainTagId: 1,
+      capabilityTagIds: [3, 9, 10],
+      submitTime: '2026-04-04T19:20:00',
+      versions: [
+        {
+          id: 2010,
+          versionNumber: 1,
+          fileUrl: '/files/work/aurora-ai-platform.zip',
+          changelog: '自动注入演示终版提交',
+          isFinal: true,
+          createTime: '2026-04-04T19:20:00'
+        }
+      ]
+    })
+
+    targetState.reviews.push(
+      {
+        id: ++targetState.nextId,
+        workId: 1010,
+        judgeUid: '3000000001',
+        score: 94.5,
+        scores: { 创新性: 95, 工程实现: 94, 团队协同: 94 },
+        comment: '利益冲突回避评审：智能应用与数据分析结合紧密，落地完整。',
+        createTime: '2026-04-09T14:10:00'
+      },
+      {
+        id: ++targetState.nextId,
+        workId: 1010,
+        judgeUid: '2000000002',
+        score: 93.5,
+        scores: { 创新性: 94, 工程实现: 93, 团队协同: 93 },
+        comment: '利益冲突回避评审：数据指标设计与工程交付质量突出。',
+        createTime: '2026-04-10T10:30:00'
+      }
+    )
+
+    const heQiang = targetState.users.find((u) => u.uid === '2024013001')
+    if (heQiang && !heQiang.awardsHistory.includes('2026年校园智能创新挑战赛 - 一等奖')) {
+      heQiang.awardsHistory = ['2026年校园智能创新挑战赛 - 一等奖', ...(heQiang.awardsHistory || [])]
+    }
+  }
+
+  // 2. Auto-inject deterministic ACTIVE-catalog tag classifications into user profiles
+  //    (source: 'AI_AUTO', selected: false) so /profile immediately shows suggested tags.
+  let injectedUserCount = 0
+  let injectedFactCount = 0
+  const capByCode = new Map(targetState.capabilities.map((c) => [c.code, c]))
+  const prevState = state
+  state = targetState
+  try {
+    for (const user of targetState.users) {
+      if (!(user.roles || []).includes('ROLE_STUDENT')) continue
+      const userWorks = targetState.works.filter((w) => {
+        const team = targetState.teams.find((t) => t.id === w.teamId)
+        return team && (team.members || []).some((m) => m.uid === user.uid)
+      })
+      const corpusParts = [
+        user.introduction || '',
+        ...(user.awardsHistory || []),
+        ...userWorks.map((w) => `${w.title || ''} ${w.description || ''}`)
+      ].filter(Boolean)
+      const corpus = corpusParts.join('；')
+      const suggestion = classifyTagsDeterministic(corpus, 'USER_PROFILE')
+      if (
+        !suggestion.degraded &&
+        suggestion.decision !== 'IGNORED' &&
+        suggestion.domainCode &&
+        suggestion.capabilityCodes.length > 0
+      ) {
+        if (!Array.isArray(user.aiSuggestedFacts)) user.aiSuggestedFacts = []
+        let addedForUser = false
+        for (const code of suggestion.capabilityCodes) {
+          const cap = capByCode.get(code)
+          if (!cap) continue
+          if (user.aiSuggestedFacts.some((f) => f.capabilityId === cap.id)) continue
+          user.aiSuggestedFacts.push({
+            capabilityId: cap.id,
+            domainCode: suggestion.domainCode,
+            confidence: suggestion.confidence,
+            source: 'AI_AUTO',
+            evidenceType: 'AI_AUTO_CLASSIFY',
+            lastEvidenceTime: timestamp
+          })
+          injectedFactCount += 1
+          addedForUser = true
+        }
+        if (addedForUser) injectedUserCount += 1
+      }
+    }
+  } finally {
+    state = prevState
+  }
+
+  return {
+    injectedAt: timestamp,
+    engineMode: 'SANDBOX_DETERMINISTIC_DEMO',
+    competitions: targetState.competitions.length,
+    injectedUsers: injectedUserCount,
+    injectedTagFacts: injectedFactCount
+  }
+}
+
+autoInjectSummary = injectAutomatedDemoData(state)
+
 function serializeUserProfile(user, viewerUid = null) {
   const tagProfile = buildTagProfile(user)
   const skillTags = tagProfile.selectedCapabilities.map((t) => t.name)
@@ -609,18 +793,23 @@ function handleApi(req, res, urlObj) {
     // --- AUTOMATED DEMO SANDBOX RESET (isolated from core SCMS API) ---
     if (route === '/demo/automation/reset' && method === 'POST') {
       state = createInitialDemoState()
+      const baselineCounts = {
+        users: state.users.length,
+        competitions: state.competitions.length,
+        teams: state.teams.length,
+        recruitments: state.recruitments.length,
+        works: state.works.length
+      }
+      const skipAutoInject = Boolean(body.skipAutoInject)
+      autoInjectSummary = skipAutoInject ? null : injectAutomatedDemoData(state)
       automationResetCount += 1
       return sendJson(res, 200, {
         reset: true,
         resetCount: automationResetCount,
         resetAt: nowIso(),
-        baselineCounts: {
-          users: state.users.length,
-          competitions: state.competitions.length,
-          teams: state.teams.length,
-          recruitments: state.recruitments.length,
-          works: state.works.length
-        }
+        baselineCounts,
+        autoInjected: !skipAutoInject,
+        autoInjectSummary
       })
     }
 
