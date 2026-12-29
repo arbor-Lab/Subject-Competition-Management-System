@@ -92,7 +92,7 @@ function buildTagProfile(user) {
       return {
         tag: getTagLite(cap),
         source: entry.source || 'AI_AUTO',
-        selected: selectedIds.has(cap.id),
+        selected: false,
         verified: false,
         xp: 0,
         level: 1,

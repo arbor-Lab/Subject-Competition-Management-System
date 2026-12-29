@@ -123,6 +123,8 @@ test('AUTO_APPLY preview -> apply persists AI_AUTO facts and refreshes recommend
   })
   assert.equal(promote.status, 200)
   assert.ok(promote.data.selectedCapabilities.some((c) => c.code === 'MACHINE_LEARNING'))
+  const selectedFactCodes = promote.data.facts.filter((f) => f.selected).map((f) => f.tag.code)
+  assert.deepEqual(selectedFactCodes, ['SPRING_BOOT', 'MYSQL', 'MACHINE_LEARNING'])
 })
 
 test('PENDING_CONFIRM requires confirmed=true before persisting', async () => {
