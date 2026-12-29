@@ -60,6 +60,7 @@ function getCurrentUser(req) {
 }
 
 function buildTagProfile(user) {
+  const selectedIds = new Set((user.selectedCapabilityIds || []).map(Number))
   const selectedCapabilities = (user.selectedCapabilityIds || [])
     .map(getCapById)
     .filter(Boolean)
@@ -68,7 +69,7 @@ function buildTagProfile(user) {
     .map(getDomainById)
     .filter(Boolean)
     .map(getTagLite)
-  const facts = selectedCapabilities.map((tag) => {
+  const selectedFacts = selectedCapabilities.map((tag) => {
     const xp = Number(user.xpMap?.[tag.id] ?? 120)
     const level = xp >= 350 ? 3 : xp >= 160 ? 2 : 1
     const verified = (user.verifiedIds || []).includes(tag.id)
@@ -83,18 +84,273 @@ function buildTagProfile(user) {
       endorsementCount: Number(user.endorsements?.[tag.name] || 0)
     }
   })
-  const recommendedCapabilities = state.capabilities
-    .filter((c) => !(user.selectedCapabilityIds || []).includes(c.id))
-    .slice(0, 3)
+
+  const aiFacts = (user.aiSuggestedFacts || [])
+    .map((entry) => {
+      const cap = getCapById(entry.capabilityId)
+      if (!cap) return null
+      return {
+        tag: getTagLite(cap),
+        source: entry.source || 'AI_AUTO',
+        selected: selectedIds.has(cap.id),
+        verified: false,
+        xp: 0,
+        level: 1,
+        confidence: Number(entry.confidence ?? 0.8),
+        endorsementCount: 0,
+        evidenceType: entry.evidenceType || 'AI_AUTO_CLASSIFY',
+        evidenceId: entry.domainCode || null,
+        lastEvidenceTime: entry.lastEvidenceTime || null,
+        demoRule: true
+      }
+    })
+    .filter(Boolean)
+
+  const aiRecommended = []
+  const seenRecIds = new Set()
+  for (const fact of aiFacts) {
+    if (!selectedIds.has(fact.tag.id) && !seenRecIds.has(fact.tag.id)) {
+      seenRecIds.add(fact.tag.id)
+      aiRecommended.push(fact.tag)
+    }
+  }
+  const fallbackRecommended = state.capabilities
+    .filter((c) => !selectedIds.has(c.id) && !seenRecIds.has(c.id))
+    .slice(0, Math.max(0, 3 - aiRecommended.length))
     .map(getTagLite)
+  const recommendedCapabilities = [...aiRecommended, ...fallbackRecommended]
 
   return {
     selectedCapabilities,
     recommendedCapabilities,
     verifiedCapabilityIds: [...(user.verifiedIds || [])],
-    facts,
+    facts: [...selectedFacts, ...aiFacts],
     reviewDomains
   }
+}
+
+const AUTO_APPLY_THRESHOLD = 0.75
+const CONFIRM_THRESHOLD = 0.50
+
+// Deterministic keyword hints mapped strictly onto ACTIVE catalog codes.
+// Sandbox demo has no live LLM / DeepSeek credentials; never invents tags outside ACTIVE catalog.
+const DEMO_CAPABILITY_KEYWORDS = {
+  MACHINE_LEARNING: ['机器学习', '深度学习', '大模型', '智能体', '神经网络', '算法模型', 'machine learning', 'deep learning', 'llm', 'rag', 'pytorch', 'tensorflow', 'nlp', 'cv', 'agent', 'ai模型'],
+  PYTHON: ['python', '脚本', '爬虫', 'pandas', 'numpy', 'fastapi', 'flask', 'django'],
+  DATA_ANALYSIS: ['数据分析', '数据挖掘', '数据建模', '数据治理', '可视化', '统计分析', 'data analysis', 'analytics', 'bi', 'sql分析', '特征工程'],
+  VUE3: ['vue3', 'vue', '前端', 'typescript', 'vite', 'element plus', 'element-plus', 'spa', '页面交互', 'tailwind'],
+  SPRING_BOOT: ['spring boot', 'springboot', 'spring', 'java', '后端', '微服务', 'rest api', '接口开发', 'jpa', 'mybatis'],
+  MYSQL: ['mysql', '数据库', '关系数据库', 'redis', '索引优化', 'sql', '表结构', '事务'],
+  UI_DESIGN: ['ui设计', 'ui', 'ux', '界面设计', '交互设计', '视觉设计', '原型设计', 'figma', '设计规范'],
+  PROJECT_MANAGEMENT: ['项目管理', '项目推进', '统筹', '排期', '敏捷', 'scrum', '团队管理', '需求管理', '队长'],
+  USER_RESEARCH: ['用户研究', '用户访谈', '需求调研', '问卷', '用户画像', '可用性测试', 'user research'],
+  SERVICE_DESIGN: ['服务设计', '体验设计', '服务流程', '触点设计', 'service design'],
+  PRODUCT_PLANNING: ['产品策划', '产品规划', '产品方案', '产品经理', '需求文档', 'prd', '功能规划', 'product planning'],
+  FINANCIAL_ANALYSIS: ['财务分析', '财务测算', '成本收益', '营收预测', '估值', '财报', 'financial analysis'],
+  BUSINESS_PLAN: ['商业计划书', '商业模式', '路演', '盈利模式', '市场策略', '创业计划', 'business plan', 'bp'],
+  COPYWRITING: ['文案策划', '文案', '内容选题', '推文', '品牌文案', '传播文案', 'copywriting'],
+  NEW_MEDIA_CONTENT: ['新媒体创作', '新媒体', '短视频', '公众号', '小红书', '内容运营', '图文运营', '视频剪辑', 'new media']
+}
+
+const DEMO_DOMAIN_KEYWORDS = {
+  AI_LLM_APPLICATION: ['智能应用', '人工智能', 'ai', '大模型', '智能体', '算法竞赛', '数据智能', '智能推荐'],
+  FULLSTACK_ENGINEERING: ['软件开发', '全栈', '系统开发', 'web平台', '工程实践', '管理系统', '软件工程', '后端开发', '前端开发'],
+  CREATIVE_PRODUCT_OPERATIONS: ['创意运营', '产品设计', '增长运营', '创意设计', '数字媒体', '用户体验'],
+  BUSINESS_FINANCE_ANALYTICS: ['商务分析', '商业分析', '创新创业', '市场研究', '财务', '经营决策'],
+  EDUCATION_COMMUNICATION: ['教育传播', '课程设计', '教学评估', '学术写作', '知识传播'],
+  LANGUAGE_CULTURE_MEDIA: ['文化创意', '文化传播', '新媒体策划', '内容创作', '品牌传播'],
+  PUBLIC_GOVERNANCE_SERVICE: ['公共服务', '社会调研', '公共政策', '社区治理', '公益项目'],
+  BIO_MEDICAL_HEALTH: ['医健服务', '健康管理', '生物数据', '康复服务', '公共卫生']
+}
+
+function normalizeClassifyContext(raw) {
+  const value = String(raw || '').trim().toUpperCase()
+  if (value === 'PROFILE' || value === 'USER_PROFILE') return 'USER_PROFILE'
+  if (value === 'COMPETITION') return 'COMPETITION'
+  if (value === 'WORK') return 'WORK'
+  return null
+}
+
+function emptyDegradedClassification(reason) {
+  return {
+    domainCode: null,
+    capabilityCodes: [],
+    confidence: 0,
+    reason: reason || '【沙盒演示 · 降级状态】当前未匹配或已触发安全降级，不影响手动选择标签。',
+    decision: 'IGNORED',
+    degraded: true,
+    engineMode: 'SANDBOX_DETERMINISTIC_DEMO'
+  }
+}
+
+function classifyTagsDeterministic(rawText, rawContextType, options = {}) {
+  const text = String(rawText || '').trim()
+  const contextType = normalizeClassifyContext(rawContextType)
+  if (!text || !contextType || options.simulateDegraded) {
+    return emptyDegradedClassification(
+      options.simulateDegraded
+        ? '【沙盒演示 · 模拟降级】已按请求模拟模型服务不可用场景，安全降级为空建议，不影响手动维护标签。'
+        : '【沙盒演示 · 参数不足】待归类文本或上下文类型为空，已安全降级为空建议。'
+    )
+  }
+
+  const lower = text.toLowerCase()
+  const activeCapsById = new Map(state.capabilities.map((c) => [c.id, c]))
+
+  // Match capabilities strictly from ACTIVE catalog
+  const capHits = new Map()
+  for (const cap of state.capabilities) {
+    const terms = new Set([
+      cap.name.toLowerCase(),
+      (cap.nameEn || '').toLowerCase(),
+      cap.code.toLowerCase(),
+      cap.code.toLowerCase().replace(/_/g, ' '),
+      ...(DEMO_CAPABILITY_KEYWORDS[cap.code] || [])
+    ])
+    const matchedTerms = []
+    for (const term of terms) {
+      if (!term || term.length < 2) continue
+      if (lower.includes(term)) matchedTerms.push(term)
+    }
+    if (matchedTerms.length > 0) {
+      capHits.set(cap.id, { cap, matchedTerms })
+    }
+  }
+
+  // Score every ACTIVE domain strictly with its linked capabilities (never cross-domain)
+  let best = null
+  for (const domain of state.domains) {
+    const linkedIds = state.domainCapabilityLinks[domain.id] || []
+    const linkedCaps = linkedIds.map((id) => activeCapsById.get(id)).filter(Boolean)
+    const domainTerms = new Set([
+      domain.name.toLowerCase(),
+      (domain.nameEn || '').toLowerCase(),
+      domain.code.toLowerCase(),
+      ...(DEMO_DOMAIN_KEYWORDS[domain.code] || [])
+    ])
+    const matchedDomainTerms = []
+    for (const term of domainTerms) {
+      if (!term || term.length < 2) continue
+      if (lower.includes(term)) matchedDomainTerms.push(term)
+    }
+
+    const matchedLinkedCaps = linkedCaps
+      .filter((c) => capHits.has(c.id))
+      .map((c) => capHits.get(c.id))
+
+    const score = matchedLinkedCaps.length * 3 + (matchedDomainTerms.length > 0 ? 2 : 0)
+    if (score === 0) continue
+
+    const candidate = {
+      domain,
+      linkedCaps,
+      matchedLinkedCaps,
+      matchedDomainTerms,
+      score
+    }
+    if (
+      !best ||
+      candidate.score > best.score ||
+      (candidate.score === best.score && candidate.matchedLinkedCaps.length > best.matchedLinkedCaps.length)
+    ) {
+      best = candidate
+    }
+  }
+
+  if (!best) {
+    return {
+      domainCode: null,
+      capabilityCodes: [],
+      confidence: 0.22,
+      reason:
+        '【沙盒确定性演示规则 · 未调用真实 DeepSeek/LLM】未在输入文本中命中 SCMS ACTIVE 标签目录的领域或技能关键词（置信度低于确认阈值 50%），建议补充具体技术栈、学科方向或项目职责后重新预览。',
+      decision: 'IGNORED',
+      degraded: false,
+      engineMode: 'SANDBOX_DETERMINISTIC_DEMO'
+    }
+  }
+
+  const matchedCaps = best.matchedLinkedCaps.map((h) => h.cap)
+  const capCodes = matchedCaps.map((c) => c.code)
+  const capNames = matchedCaps.map((c) => c.name)
+
+  // If only domain keyword matched without any capability keyword under that domain
+  if (capCodes.length === 0) {
+    if (best.linkedCaps.length > 0) {
+      const suggestedCap = best.linkedCaps[0]
+      return {
+        domainCode: best.domain.code,
+        capabilityCodes: [suggestedCap.code],
+        confidence: 0.62,
+        reason: `【沙盒确定性演示规则 · 未调用真实 DeepSeek/LLM】命中领域「${best.domain.name}」关键词（${best.matchedDomainTerms.slice(0, 3).join('、')}），关联候选技能「${suggestedCap.name}」；信息较宽泛，处于人工确认区间（50%~74%）。`,
+        decision: 'PENDING_CONFIRM',
+        degraded: false,
+        engineMode: 'SANDBOX_DETERMINISTIC_DEMO'
+      }
+    }
+    return {
+      domainCode: best.domain.code,
+      capabilityCodes: [],
+      confidence: 0.42,
+      reason: `【沙盒确定性演示规则 · 未调用真实 DeepSeek/LLM】命中领域「${best.domain.name}」，但该领域下未匹配到有效 ACTIVE 技能标签，暂不满足落库条件。`,
+      decision: 'IGNORED',
+      degraded: false,
+      engineMode: 'SANDBOX_DETERMINISTIC_DEMO'
+    }
+  }
+
+  // Deterministic confidence calibrated to match TagAutoClassifyProperties (autoApply>=0.75, confirm>=0.50)
+  let confidence
+  if (capCodes.length >= 3) {
+    confidence = 0.92
+  } else if (capCodes.length === 2) {
+    confidence = best.matchedDomainTerms.length > 0 ? 0.90 : 0.86
+  } else {
+    // Exactly 1 matched capability
+    confidence = best.matchedDomainTerms.length > 0 ? 0.80 : 0.66
+  }
+
+  const decision =
+    confidence >= AUTO_APPLY_THRESHOLD
+      ? 'AUTO_APPLY'
+      : confidence >= CONFIRM_THRESHOLD
+        ? 'PENDING_CONFIRM'
+        : 'IGNORED'
+
+  const hitWords = Array.from(
+    new Set([
+      ...best.matchedDomainTerms.slice(0, 2),
+      ...best.matchedLinkedCaps.flatMap((h) => h.matchedTerms.slice(0, 2))
+    ])
+  ).slice(0, 6)
+
+  const thresholdNote =
+    decision === 'AUTO_APPLY'
+      ? '达到高置信度阈值（≥75%），可直接确认应用'
+      : '处于中置信度区间（50%~74%），需人工确认后应用'
+
+  return {
+    domainCode: best.domain.code,
+    capabilityCodes: capCodes,
+    confidence,
+    reason: `【沙盒确定性演示规则 · 未调用真实 DeepSeek/LLM】命中关键词「${hitWords.join('、')}」，严格约束在 ACTIVE 领域「${best.domain.name}」及关联技能「${capNames.join('、')}」内（${thresholdNote}）。`,
+    decision,
+    degraded: false,
+    engineMode: 'SANDBOX_DETERMINISTIC_DEMO'
+  }
+}
+
+function canOperatorModifyUserProfile(viewer, targetUser) {
+  if (!viewer || !targetUser) return false
+  if (viewer.uid === targetUser.uid) return true
+  const roles = viewer.roles || []
+  if (roles.includes('ROLE_ADMIN')) return true
+  if (roles.includes('ROLE_DEPT_ADMIN')) {
+    const targetIsAdmin = (targetUser.roles || []).includes('ROLE_ADMIN')
+    if (targetIsAdmin) return false
+    return Boolean(viewer.departmentId && viewer.departmentId === targetUser.departmentId)
+  }
+  return false
 }
 
 function serializeUserProfile(user, viewerUid = null) {
@@ -424,26 +680,127 @@ function handleApi(req, res, urlObj) {
     }
 
     if (route === '/tags/auto-classify' && method === 'POST') {
-      const text = String(body.text || '').toLowerCase()
-      const matchedCaps = state.capabilities.filter(
-        (c) => text.includes(c.name.toLowerCase()) || text.includes(c.nameEn.toLowerCase()) || text.includes(c.code.toLowerCase())
-      )
-      const matchedDomain =
-        state.domains.find((d) => text.includes(d.name.toLowerCase())) ||
-        (matchedCaps.some((c) => [3, 9, 10].includes(c.id)) ? state.domains[0] : state.domains[1])
-      const codes = matchedCaps.length > 0 ? matchedCaps.map((c) => c.code) : ['VUE3', 'SPRING_BOOT']
-      return sendJson(res, 200, {
-        domainCode: matchedDomain.code,
-        capabilityCodes: codes,
-        confidence: matchedCaps.length > 0 ? 0.86 : 0.62,
-        reason: '演示模式：基于 ACTIVE 标签目录关键词匹配自动归类（规则降级模式）',
-        decision: matchedCaps.length > 0 ? 'AUTO_APPLY' : 'CONFIRM',
-        degraded: true
+      const suggestion = classifyTagsDeterministic(body.text, body.contextType, {
+        simulateDegraded: Boolean(body.simulateDegraded)
       })
+      return sendJson(res, 200, suggestion)
     }
 
     if (route === '/tags/auto-classify/apply' && method === 'POST') {
-      return sendJson(res, 200, { applied: true, source: 'DEMO_RULE_FALLBACK', targetId: String(body.targetId || '') })
+      const contextType = normalizeClassifyContext(body.contextType)
+      const text = String(body.text || '').trim()
+      if (!text || !contextType) {
+        return sendJson(res, 400, { message: '待归类文本与上下文类型不能为空' })
+      }
+
+      const suggestion = classifyTagsDeterministic(text, contextType, {
+        simulateDegraded: Boolean(body.simulateDegraded)
+      })
+      const shouldApply =
+        suggestion.decision === 'AUTO_APPLY' ||
+        (suggestion.decision === 'PENDING_CONFIRM' && Boolean(body.confirmed))
+
+      if (contextType === 'USER_PROFILE') {
+        const targetUid = String(body.targetId || viewer.uid).trim()
+        const targetUser = getUserByUid(targetUid)
+        if (!targetUser) {
+          return sendJson(res, 404, { message: '未找到目标用户' })
+        }
+        if (!canOperatorModifyUserProfile(viewer, targetUser)) {
+          return sendJson(res, 403, { message: '无权对其他用户应用自动归类标签' })
+        }
+        if (!shouldApply || suggestion.degraded || !suggestion.domainCode || suggestion.capabilityCodes.length === 0) {
+          return sendJson(res, 200, {
+            ...suggestion,
+            applied: false,
+            source: null,
+            targetId: targetUser.uid
+          })
+        }
+
+        const matchedCaps = suggestion.capabilityCodes
+          .map((code) => state.capabilities.find((c) => c.code === code))
+          .filter(Boolean)
+        if (matchedCaps.length === 0) {
+          return sendJson(res, 200, {
+            ...suggestion,
+            applied: false,
+            source: null,
+            targetId: targetUser.uid
+          })
+        }
+
+        if (!Array.isArray(targetUser.aiSuggestedFacts)) {
+          targetUser.aiSuggestedFacts = []
+        }
+        const timestamp = nowIso()
+        for (const cap of matchedCaps) {
+          const existing = targetUser.aiSuggestedFacts.find((f) => f.capabilityId === cap.id)
+          if (existing) {
+            existing.domainCode = suggestion.domainCode
+            existing.confidence = suggestion.confidence
+            existing.lastEvidenceTime = timestamp
+          } else {
+            targetUser.aiSuggestedFacts.push({
+              capabilityId: cap.id,
+              domainCode: suggestion.domainCode,
+              confidence: suggestion.confidence,
+              source: 'AI_AUTO',
+              evidenceType: 'AI_AUTO_CLASSIFY',
+              lastEvidenceTime: timestamp
+            })
+          }
+        }
+
+        return sendJson(res, 200, {
+          ...suggestion,
+          applied: true,
+          source: 'AI_AUTO',
+          targetId: targetUser.uid
+        })
+      }
+
+      if (contextType === 'COMPETITION') {
+        const compId = Number(body.targetId)
+        const comp = state.competitions.find((c) => c.id === compId)
+        if (!comp) return sendJson(res, 404, { message: '未找到目标竞赛' })
+        const isAdminOrDept = (viewer.roles || []).some((r) => ['ROLE_ADMIN', 'ROLE_DEPT_ADMIN'].includes(r))
+        if (!isAdminOrDept) {
+          return sendJson(res, 403, { message: '无权对目标竞赛应用自动归类标签' })
+        }
+        if (!shouldApply || suggestion.degraded || !suggestion.domainCode) {
+          return sendJson(res, 200, { ...suggestion, applied: false, source: null, targetId: String(comp.id) })
+        }
+        const domain = state.domains.find((d) => d.code === suggestion.domainCode)
+        if (domain) {
+          comp.domainTagIds = Array.from(new Set([...(comp.domainTagIds || []), domain.id]))
+        }
+        const capIds = suggestion.capabilityCodes
+          .map((code) => state.capabilities.find((c) => c.code === code)?.id)
+          .filter(Boolean)
+        if (capIds.length > 0) {
+          comp.capabilityTagIds = Array.from(new Set([...(comp.capabilityTagIds || []), ...capIds]))
+        }
+        return sendJson(res, 200, { ...suggestion, applied: true, source: 'AI_AUTO', targetId: String(comp.id) })
+      }
+
+      if (contextType === 'WORK') {
+        const workId = Number(body.targetId)
+        const work = state.works.find((w) => w.id === workId)
+        if (!work) return sendJson(res, 404, { message: '未找到目标作品' })
+        if (!shouldApply || suggestion.degraded || !suggestion.domainCode) {
+          return sendJson(res, 200, { ...suggestion, applied: false, source: null, targetId: String(work.id) })
+        }
+        const domain = state.domains.find((d) => d.code === suggestion.domainCode)
+        if (domain) work.domainTagId = domain.id
+        const capIds = suggestion.capabilityCodes
+          .map((code) => state.capabilities.find((c) => c.code === code)?.id)
+          .filter(Boolean)
+        if (capIds.length > 0) work.capabilityTagIds = capIds
+        return sendJson(res, 200, { ...suggestion, applied: true, source: 'AI_AUTO', targetId: String(work.id) })
+      }
+
+      return sendJson(res, 400, { message: '不支持的上下文类型' })
     }
 
     // --- ADMIN TAGS ---
@@ -1562,7 +1919,7 @@ function serveStatic(req, res, urlObj) {
   })
 }
 
-const server = http.createServer((req, res) => {
+export function handleDemoRequest(req, res) {
   const urlObj = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`)
 
   if (urlObj.pathname === '/healthz') {
@@ -1570,16 +1927,25 @@ const server = http.createServer((req, res) => {
   }
 
   if (urlObj.pathname.startsWith('/api/')) {
-    handleApi(req, res, urlObj).catch((err) => {
+    return handleApi(req, res, urlObj).catch((err) => {
       console.error('Demo API error:', err)
       sendJson(res, 500, { message: '演示服务内部错误' })
     })
-    return
   }
 
-  serveStatic(req, res, urlObj)
-})
+  return serveStatic(req, res, urlObj)
+}
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`SCMS Demo Server listening on http://0.0.0.0:${PORT}`)
-})
+export function createDemoServer() {
+  return http.createServer(handleDemoRequest)
+}
+
+const isMainModule =
+  process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename)
+
+if (isMainModule) {
+  const server = createDemoServer()
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`SCMS Demo Server listening on http://0.0.0.0:${PORT}`)
+  })
+}

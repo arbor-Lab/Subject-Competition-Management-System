@@ -38,7 +38,12 @@ const state = {
   teamApps: {},
   profile: null,
   tagBootstrap: null,
+  autoClassifyInput: '',
   autoClassifyResult: null,
+  autoClassifyPreviewText: '',
+  autoClassifyLoading: false,
+  autoClassifyApplying: false,
+  autoClassifyLastApplied: null,
   contacts: [],
   activeContact: null,
   messages: [],
@@ -107,6 +112,9 @@ async function signInDemo(uid, silent = false, targetPage = null) {
   state.page = targetPage || 'competitions'
   state.selectedCompId = null
   state.teammateRecs = null
+  state.autoClassifyResult = null
+  state.autoClassifyPreviewText = ''
+  state.autoClassifyLastApplied = null
   await loadCommonData()
   await loadPageData()
   if (!silent) showToast(t(`已切换为：${res.name || res.nickname}`, `Signed in as ${res.name || res.nickname}`))
@@ -198,7 +206,7 @@ function getNavItems() {
     { id: 'recruitments', label: t('招募广场', 'Recruitments'), icon: '🧩' },
     { id: 'teams', label: t('队伍管理', 'Teams'), icon: '👥' },
     { id: 'chat', label: t('站内消息', 'Messages'), icon: '💬' },
-    { id: 'profile', label: t('能力画像', 'Ability Profile'), icon: '📊' }
+    { id: 'profile', label: t('能力画像 · AI 归类', 'Profile · AI Tags'), icon: '✦' }
   ]
   if (hasRole('ROLE_TEACHER', 'ROLE_EXPERT')) {
     items.push({ id: 'review', label: t('专家评审中心', 'Review Center'), icon: '✅' })
@@ -223,6 +231,7 @@ function renderDemoBanner() {
       </div>
       <div class="demo-roles">
         ${state.user ? `<button class="role-chip ${state.page === 'auto-demo' ? 'active' : ''}" id="jumpAutoDemoBanner">▶ ${t('自动化演示', 'Auto Demo')}</button>` : ''}
+        <button class="role-chip role-chip-ai ${state.page === 'profile' ? 'active' : ''}" id="jumpAiClassifyBanner" data-testid="banner-ai-classify-entry">✦ ${t('AI 智能标签归类', 'AI Tag Classify')}</button>
         <span>${t('切换角色：', 'Role:')}</span>
         ${DEMO_ROLES.map((r) => `
           <button class="role-chip ${state.user?.uid === r.uid ? 'active' : ''}" data-switch-uid="${r.uid}">
@@ -604,11 +613,56 @@ function buildRadarSvg(facts) {
   `
 }
 
+function resolveDomainName(code) {
+  if (!code) return '-'
+  const found = (state.tagBootstrap?.domains || []).find((d) => d.code === code)
+  return found ? found.name : code
+}
+
+function resolveCapabilityName(code) {
+  if (!code) return '-'
+  const found = (state.tagBootstrap?.capabilities || []).find((c) => c.code === code)
+  return found ? found.name : code
+}
+
+function getDecisionBadgeMeta(decision) {
+  if (decision === 'AUTO_APPLY') {
+    return { cls: 'badge-success', label: t('高置信度 · 可自动应用', 'High confidence · Auto-apply eligible') }
+  }
+  if (decision === 'PENDING_CONFIRM') {
+    return { cls: 'badge-warning', label: t('中置信度 · 需人工确认', 'Medium confidence · Confirmation required') }
+  }
+  return { cls: 'badge-neutral', label: t('低置信度 · 暂不落库', 'Low confidence · Ignored') }
+}
+
+function canApplyPreview(preview) {
+  return Boolean(
+    preview &&
+      !preview.degraded &&
+      preview.decision !== 'IGNORED' &&
+      preview.domainCode &&
+      Array.isArray(preview.capabilityCodes) &&
+      preview.capabilityCodes.length > 0
+  )
+}
+
 function renderProfile() {
   const p = state.profile
   if (!p) return `<div class="card">${t('加载中...', 'Loading...')}</div>`
   const selectedIds = new Set((p.tagProfile?.selectedCapabilities || []).map((c) => c.id))
   const caps = state.tagBootstrap?.capabilities || []
+  const selectedFacts = (p.tagProfile?.facts || []).filter((f) => f.selected)
+  const aiFactsByCapId = new Map(
+    (p.tagProfile?.facts || [])
+      .filter((f) => f.source === 'AI_AUTO' && f.tag?.id)
+      .map((f) => [f.tag.id, f])
+  )
+  const recommendedCaps = (p.tagProfile?.recommendedCapabilities || []).filter((c) => !selectedIds.has(c.id))
+  const preview = state.autoClassifyResult
+  const previewMeta = preview ? getDecisionBadgeMeta(preview.decision) : null
+  const applyAllowed = canApplyPreview(preview)
+  const lastApplied = state.autoClassifyLastApplied
+
   return `
     <div class="grid-2">
       <div class="card">
@@ -629,40 +683,150 @@ function renderProfile() {
         </div>
         <div style="margin-top:16px;">
           <div style="font-size:12.5px;font-weight:700;margin-bottom:8px;">${t('能力雷达与经验值（XP）', 'Capability Radar & XP')}</div>
-          ${buildRadarSvg(p.tagProfile?.facts || [])}
+          ${buildRadarSvg(selectedFacts)}
         </div>
       </div>
 
       <div style="display:flex;flex-direction:column;gap:16px;">
+        <div class="card" id="aiClassifyCard" data-testid="ai-classify-card">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+            <h3 class="section-title" style="margin:0;">✦ ${t('AI 智能标签归类（预览 → 确认落库）', 'AI Tag Auto-Classification (Preview → Confirm & Apply)')}</h3>
+            <span class="badge badge-warning" data-testid="sandbox-rule-badge">${t('沙盒确定性演示规则 · 非真实 LLM', 'Sandbox Deterministic Demo · No Live LLM')}</span>
+          </div>
+          <p class="section-sub" style="margin-bottom:10px;">${t(
+            '对应 main 最新提交 392e5a79：结合个人简介或补充描述识别所属领域与技能标签，先预览置信度、阈值决策与归类理由，人工确认后调用 POST /api/tags/auto-classify/apply 写入下方「建议补充技能」。因在线沙盒无真实 LLM/DeepSeek API 凭据，本演示使用 ACTIVE 标签目录约束的确定性规则模拟完整闭环。',
+            'Synced with main commit 392e5a79: preview domain, capability tags, confidence, threshold decision & reason, then Confirm & Apply via POST /api/tags/auto-classify/apply. Because this sandbox has no live LLM/DeepSeek credentials, deterministic ACTIVE-catalog rules simulate the full workflow.'
+          )}</p>
+
+          <div class="ai-presets">
+            <span style="font-size:11.5px;color:var(--ui-text-soft);">${t('快捷示例：', 'Samples:')}</span>
+            <button type="button" class="role-chip" data-classify-sample="使用 Python、机器学习与数据分析开发校园竞赛智能体推荐平台">${t('高置信度 · 智能应用', 'High · AI App')}</button>
+            <button type="button" class="role-chip" data-classify-sample="负责产品策划与校园竞赛项目需求梳理">${t('中置信度需确认 · 创意运营', 'Medium · Confirm')}</button>
+            <button type="button" class="role-chip" data-classify-sample="平时喜欢打篮球、看电影和听音乐">${t('低置信度拦截', 'Low · Ignored')}</button>
+          </div>
+
+          <textarea
+            class="textarea"
+            id="classifyInput"
+            data-testid="ai-classify-input"
+            placeholder="${t('可直接留空使用上方个人简介，或输入你的项目/技术方向描述用于识别...', 'Leave blank to use your bio above, or enter project & technical focus...')}"
+          >${esc(state.autoClassifyInput)}</textarea>
+
+          <div style="margin-top:10px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+            <span style="font-size:11.5px;color:var(--ui-text-soft);">${t('POST /api/tags/auto-classify → POST /api/tags/auto-classify/apply', 'POST /api/tags/auto-classify → apply')}</span>
+            <div style="display:flex;gap:8px;">
+              <button type="button" class="btn btn-sm" id="runAutoClassifyDegraded" data-testid="ai-classify-degraded-btn">${t('体验安全降级', 'Test Degraded')}</button>
+              <button type="button" class="btn btn-primary btn-sm" id="runAutoClassify" data-testid="ai-classify-preview-btn" ${state.autoClassifyLoading ? 'disabled' : ''}>
+                ${state.autoClassifyLoading ? t('识别中...', 'Classifying...') : t('✦ AI 预览归类', '✦ AI Preview')}
+              </button>
+            </div>
+          </div>
+
+          ${preview ? `
+            <div class="ai-preview-box" data-testid="ai-classify-preview">
+              ${preview.degraded ? `
+                <div style="font-weight:700;color:var(--badge-warning-text);margin-bottom:4px;">⚠ ${t('AI 标签归类已降级，不影响手动维护', 'AI classification is currently degraded')}</div>
+                <div style="font-size:12.5px;color:var(--ui-text-muted);line-height:1.55;">${esc(preview.reason)}</div>
+                <div style="margin-top:10px;display:flex;justify-content:flex-end;">
+                  <button type="button" class="btn btn-sm" id="dismissAutoClassify">${t('收起预览', 'Dismiss')}</button>
+                </div>
+              ` : `
+                <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+                  <span class="badge ${previewMeta.cls}" data-testid="ai-preview-decision">${esc(previewMeta.label)}</span>
+                  <span style="font-weight:700;color:var(--ui-primary);" data-testid="ai-preview-confidence">${t('置信度：', 'Confidence: ')}${Math.round((preview.confidence || 0) * 100)}%</span>
+                </div>
+                <div class="grid-2" style="gap:10px;margin-bottom:10px;">
+                  <div>
+                    <div style="font-size:11.5px;color:var(--ui-text-soft);margin-bottom:4px;">${t('匹配领域', 'Domain')}</div>
+                    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+                      <span class="badge badge-primary" data-testid="ai-preview-domain">${esc(resolveDomainName(preview.domainCode))}</span>
+                      ${preview.domainCode ? `<code style="font-size:11px;color:var(--ui-text-soft);">${esc(preview.domainCode)}</code>` : ''}
+                    </div>
+                  </div>
+                  <div>
+                    <div style="font-size:11.5px;color:var(--ui-text-soft);margin-bottom:4px;">${t('匹配技能', 'Capabilities')}</div>
+                    <div class="tag-row" style="margin-top:0;" data-testid="ai-preview-capabilities">
+                      ${(preview.capabilityCodes || []).length > 0
+                        ? preview.capabilityCodes.map((cc) => `<span class="tag">${esc(resolveCapabilityName(cc))}</span>`).join('')
+                        : `<span style="font-size:12px;color:var(--ui-text-soft);">${t('未匹配到该领域下的有效技能标签', 'No valid capability tags matched')}</span>`
+                      }
+                    </div>
+                  </div>
+                </div>
+                <div class="ai-reason-box" data-testid="ai-preview-reason">
+                  <strong>${t('归类理由：', 'Reason: ')}</strong>${esc(preview.reason)}
+                </div>
+                ${!applyAllowed ? `
+                  <div style="margin-top:8px;font-size:12px;color:var(--badge-warning-text);">
+                    ${t('当前置信度低于确认阈值或缺少有效技能标签，建议补充更具体的技术/项目描述后重新识别，或直接手动选择。', 'Confidence is below threshold or no valid capabilities matched. Add technical details and retry, or select manually.')}
+                  </div>
+                ` : ''}
+                <div style="margin-top:12px;display:flex;justify-content:flex-end;gap:8px;">
+                  <button type="button" class="btn btn-sm" id="dismissAutoClassify">${t('收起预览', 'Dismiss')}</button>
+                  <button
+                    type="button"
+                    class="btn btn-primary btn-sm"
+                    id="applyAutoClassify"
+                    data-testid="ai-classify-apply-btn"
+                    ${(!applyAllowed || state.autoClassifyApplying) ? 'disabled' : ''}
+                  >
+                    ${state.autoClassifyApplying ? t('应用中...', 'Applying...') : t('确认应用到画像', 'Confirm & Apply')}
+                  </button>
+                </div>
+              `}
+            </div>
+          ` : ''}
+
+          ${lastApplied ? `
+            <div class="ai-applied-box" data-testid="ai-classify-applied-result">
+              <div style="font-weight:700;color:var(--badge-success-text);margin-bottom:4px;">
+                ✓ ${t('已确认应用到内存画像（来源：AI_AUTO · 沙盒确定性演示规则）', 'Applied to sandbox profile (source: AI_AUTO · deterministic demo rule)')}
+              </div>
+              <div style="font-size:12.5px;color:var(--ui-text-muted);line-height:1.55;">
+                ${t('目标用户：', 'Target: ')}<code>${esc(lastApplied.targetId)}</code> ·
+                ${t('领域：', 'Domain: ')}<strong>${esc(resolveDomainName(lastApplied.domainCode))}</strong> ·
+                ${t('技能：', 'Skills: ')}<strong>${esc((lastApplied.capabilityCodes || []).map(resolveCapabilityName).join('、'))}</strong> ·
+                ${t('置信度：', 'Confidence: ')}<strong>${Math.round((lastApplied.confidence || 0) * 100)}%</strong>
+              </div>
+              <div style="font-size:12px;color:var(--ui-text-soft);margin-top:4px;">
+                ${t('可在下方「建议补充技能」中一键点击加入「已选能力标签」，或直接管理已选标签。', 'Click any suggested skill below to promote it into your Selected Capabilities.')}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+
         <div class="card">
           <h3 class="section-title" style="margin-bottom:6px;">${t('我的能力标签目录（点击切换并保存）', 'Capability Tags (Click to toggle)')}</h3>
           <p class="section-sub" style="margin-bottom:12px;">${t('调用 PUT /api/users/me/profile-tags 实时更新内存画像', 'Updates via PUT /api/users/me/profile-tags')}</p>
-          <div class="tag-row">
+          <div class="tag-row" data-testid="selected-capabilities-list">
             ${caps.map((c) => `
               <button class="tab ${selectedIds.has(c.id) ? 'active' : ''}" data-toggle-cap="${c.id}" style="padding:5px 11px;font-size:12px;">
                 ${selectedIds.has(c.id) ? '✓ ' : '+ '}${esc(c.name)}
               </button>
             `).join('')}
           </div>
-        </div>
 
-        <div class="card">
-          <h3 class="section-title" style="margin-bottom:6px;">✦ ${t('文本标签自动归类体验（POST /api/tags/auto-classify）', 'Text Tag Auto-Classify Demo')}</h3>
-          <p class="section-sub" style="margin-bottom:10px;">${t('输入项目简介或招募文案，体验 SCMS ACTIVE 标签目录约束归类（演示版使用规则降级兜底）', 'Rule-fallback classification constrained to ACTIVE tag catalog')}</p>
-          <textarea class="textarea" id="classifyInput" placeholder="${t('例如：使用 Spring Boot、Vue3 与机器学习构建数据分析与智能推荐平台', 'e.g. Build an ML and Vue3 Spring Boot platform')}"></textarea>
-          <div style="margin-top:10px;display:flex;justify-content:flex-end;">
-            <button class="btn btn-primary btn-sm" id="runAutoClassify">${t('运行自动归类', 'Auto-Classify')}</button>
-          </div>
-          ${state.autoClassifyResult ? `
-            <div style="margin-top:12px;padding:12px;border-radius:12px;background:var(--ui-surface-soft);border:1px solid var(--ui-border);font-size:12.5px;">
-              <div><strong>${t('主领域：', 'Domain: ')}</strong><span class="badge badge-primary">${esc(state.autoClassifyResult.domainCode)}</span>
-                <strong style="margin-left:10px;">${t('决策：', 'Decision: ')}</strong><span class="badge badge-success">${esc(state.autoClassifyResult.decision)}</span>
-                <strong style="margin-left:10px;">${t('置信度：', 'Confidence: ')}</strong>${Math.round((state.autoClassifyResult.confidence || 0) * 100)}%
-              </div>
-              <div class="tag-row">${(state.autoClassifyResult.capabilityCodes || []).map((cc) => `<span class="tag">${esc(cc)}</span>`).join('')}</div>
-              <div style="margin-top:8px;color:var(--ui-text-muted);">${esc(state.autoClassifyResult.reason)}</div>
+          <div class="suggested-skills-block" data-testid="suggested-skills-section">
+            <div style="font-size:12.5px;font-weight:700;margin-bottom:8px;">
+              ✦ ${t('建议补充技能（含 AI 归类落库结果，点击一键加入已选）', 'Suggested Skills (includes AI-applied tags — click to add)')}
             </div>
-          ` : ''}
+            <div class="tag-row" style="margin-top:0;">
+              ${recommendedCaps.length > 0 ? recommendedCaps.map((c) => {
+                const aiFact = aiFactsByCapId.get(c.id)
+                return `
+                  <button
+                    type="button"
+                    class="tab ${aiFact ? 'tab-ai-suggested' : ''}"
+                    data-add-suggested-cap="${c.id}"
+                    data-testid="suggested-cap-${esc(c.code)}"
+                    style="padding:5px 11px;font-size:12px;"
+                  >
+                    + ${esc(c.name)}${aiFact ? ` · ✦ AI ${Math.round((aiFact.confidence || 0) * 100)}%` : ''}
+                  </button>
+                `
+              }).join('') : `<span style="font-size:12px;color:var(--ui-text-soft);">${t('当前建议技能均已加入您的能力画像', 'All suggested skills are already selected')}</span>`}
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -957,10 +1121,41 @@ function bindEvents() {
 
   document.getElementById('jumpAutoDemoBanner')?.addEventListener('click', () => {
     state.page = 'auto-demo'
+    if (window.location.pathname !== '/') {
+      window.history.replaceState(null, '', '/')
+    }
     render()
     if (!state.autoDemo.running && !state.autoDemo.completed) {
       startOrReplayAutoDemo(false)
     }
+  })
+
+  document.getElementById('jumpAiClassifyBanner')?.addEventListener('click', async () => {
+    if (!state.user) {
+      await signInDemo('2024013001', true, 'profile')
+    } else {
+      state.page = 'profile'
+      await loadPageData()
+      render()
+    }
+    if (window.location.pathname !== '/profile') {
+      window.history.replaceState(null, '', '/profile')
+    }
+    document.getElementById('aiClassifyCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  })
+
+  document.getElementById('inspectAiTagClassify')?.addEventListener('click', async () => {
+    if (!state.user) {
+      await signInDemo('2024013001', true, 'profile')
+    } else {
+      state.page = 'profile'
+      await loadPageData()
+      render()
+    }
+    if (window.location.pathname !== '/profile') {
+      window.history.replaceState(null, '', '/profile')
+    }
+    document.getElementById('aiClassifyCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   })
 
   document.getElementById('replayAutoDemo')?.addEventListener('click', () => startOrReplayAutoDemo(true))
@@ -1007,6 +1202,10 @@ function bindEvents() {
     btn.addEventListener('click', async () => {
       state.page = btn.dataset.nav
       state.selectedCompId = null
+      const targetPath = state.page === 'profile' ? '/profile' : '/'
+      if (window.location.pathname !== targetPath) {
+        window.history.replaceState(null, '', targetPath)
+      }
       await loadPageData()
       render()
     })
@@ -1176,10 +1375,102 @@ function bindEvents() {
     })
   })
 
+  document.querySelectorAll('[data-add-suggested-cap]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const id = Number(btn.dataset.addSuggestedCap)
+      const ids = new Set((state.profile?.tagProfile?.selectedCapabilities || []).map((c) => c.id))
+      ids.add(id)
+      await api('/users/me/profile-tags', { method: 'PUT', body: { selectedCapabilityIds: Array.from(ids) } })
+      state.profile = await api('/users/me')
+      showToast(t('已将建议技能加入能力画像', 'Suggested skill added to your profile'))
+    })
+  })
+
+  document.getElementById('classifyInput')?.addEventListener('input', (e) => {
+    state.autoClassifyInput = e.target.value
+  })
+
+  document.querySelectorAll('[data-classify-sample]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.autoClassifyInput = btn.dataset.classifySample || ''
+      const textarea = document.getElementById('classifyInput')
+      if (textarea) textarea.value = state.autoClassifyInput
+    })
+  })
+
   document.getElementById('runAutoClassify')?.addEventListener('click', async () => {
-    const text = document.getElementById('classifyInput').value.trim() || 'Vue3 Spring Boot 数据分析 竞赛推荐系统'
-    state.autoClassifyResult = await api('/tags/auto-classify', { method: 'POST', body: { text, contextType: 'PROFILE' } })
+    const raw = (document.getElementById('classifyInput')?.value || '').trim()
+    state.autoClassifyInput = document.getElementById('classifyInput')?.value || ''
+    const effectiveText = raw || (state.profile?.introduction || '').trim()
+    if (!effectiveText) {
+      showToast(t('请先填写个人简介或输入待分析的技能描述', 'Please fill in your bio or enter a description'))
+      return
+    }
+    state.autoClassifyLoading = true
     render()
+    try {
+      state.autoClassifyResult = await api('/tags/auto-classify', {
+        method: 'POST',
+        body: { text: effectiveText, contextType: 'USER_PROFILE' }
+      })
+      state.autoClassifyPreviewText = effectiveText
+    } catch (err) {
+      showToast(err.message || t('AI 标签归类请求失败', 'AI tag classification failed'))
+    } finally {
+      state.autoClassifyLoading = false
+      render()
+    }
+  })
+
+  document.getElementById('runAutoClassifyDegraded')?.addEventListener('click', async () => {
+    const raw = (document.getElementById('classifyInput')?.value || '').trim()
+    const effectiveText = raw || (state.profile?.introduction || '').trim() || '测试降级'
+    state.autoClassifyResult = await api('/tags/auto-classify', {
+      method: 'POST',
+      body: { text: effectiveText, contextType: 'USER_PROFILE', simulateDegraded: true }
+    })
+    state.autoClassifyPreviewText = effectiveText
+    render()
+  })
+
+  document.getElementById('dismissAutoClassify')?.addEventListener('click', () => {
+    state.autoClassifyResult = null
+    state.autoClassifyPreviewText = ''
+    render()
+  })
+
+  document.getElementById('applyAutoClassify')?.addEventListener('click', async () => {
+    const preview = state.autoClassifyResult
+    const previewText = state.autoClassifyPreviewText
+    if (!canApplyPreview(preview) || !previewText) return
+    state.autoClassifyApplying = true
+    render()
+    try {
+      const res = await api('/tags/auto-classify/apply', {
+        method: 'POST',
+        body: {
+          text: previewText,
+          contextType: 'USER_PROFILE',
+          targetId: state.profile?.uid || undefined,
+          confirmed: preview.decision === 'PENDING_CONFIRM'
+        }
+      })
+      if (res.applied) {
+        state.profile = await api('/users/me')
+        state.autoClassifyLastApplied = res
+        state.autoClassifyResult = null
+        state.autoClassifyPreviewText = ''
+        showToast(t('已应用 AI 归类标签并刷新画像，可在下方建议补充中一键加入已选标签', 'AI classified tags applied and profile refreshed'))
+      } else {
+        state.autoClassifyResult = res
+        showToast(t('本次归类结果未满足落库条件，未修改现有标签', 'Classification did not meet apply conditions'))
+      }
+    } catch (err) {
+      showToast(err.message || t('应用 AI 归类标签失败', 'Failed to apply classified tags'))
+    } finally {
+      state.autoClassifyApplying = false
+      render()
+    }
   })
 
   document.querySelectorAll('[data-review-comp]').forEach((btn) => {
@@ -1244,11 +1535,15 @@ function bindEvents() {
 }
 
 // Auto sign-in and immediately start the isolated Automated Demo Flow on first load
+// Direct navigation to /profile opens the Profile & AI Tag Auto-Classification view cleanly.
 ;(async () => {
   const savedUid = sessionStorage.getItem('scms_demo_uid') || '2024013001'
+  const startOnProfile = window.location.pathname === '/profile'
   try {
-    await signInDemo(savedUid, true, 'auto-demo')
-    startOrReplayAutoDemo(false)
+    await signInDemo(savedUid, true, startOnProfile ? 'profile' : 'auto-demo')
+    if (!startOnProfile) {
+      startOrReplayAutoDemo(false)
+    }
   } catch {
     render()
   }

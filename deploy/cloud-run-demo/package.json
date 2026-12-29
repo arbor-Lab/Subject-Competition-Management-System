@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Zero-dependency Node.js Cloud Run Starter Tier demo server for SCMS frontend + in-memory demo data",
   "scripts": {
-    "start": "node server.mjs"
+    "start": "node server.mjs",
+    "test": "node --test server.test.mjs"
   },
   "engines": {
     "node": ">=22.0.0"
